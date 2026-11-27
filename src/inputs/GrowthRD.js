@@ -119,6 +119,7 @@ export class GrowthRD {
       uRingGap:  { value: 0.5 },
       uLines:    { value: 0 },
       uFill:     { value: 1 },
+      uLineage:  { value: 0 },
     });
     this._initMat = mat(GROWTH_RD_INIT, { uInit: { value: new THREE.Vector4(1, 0, 0, 1) } });
 
@@ -168,6 +169,7 @@ export class GrowthRD {
       uPoint: { value: new THREE.Vector3(0.5, 0.5, 0) },
       uGrowTime: { value: 0 }, uFadeTime: { value: 3 }, uPenRate: { value: 0 },
       uVar: { value: 0 }, uVarP: { value: new THREE.Vector3(3, 0, 1) }, uEdge: { value: 0 },
+      uMutation: { value: 0 }, uFounder: { value: new THREE.Vector3() },
     });
 
     // Last frame's seed, so a step can tell a stroke ARRIVING at a pixel (a
@@ -439,6 +441,7 @@ export class GrowthRD {
     v.uSpread.value   = o.spread;
     v.uColonies.value = o.colonies ?? 0;
     v.uContrast.value = o.contrast;
+    v.uLineage.value  = mode === MODE_HYPHAE && (o.mutation ?? 0) > 0 ? 1 : 0;
     v.uMode.value     = mode;
     v.uNow.value      = this._clock;
     v.uGrowTime.value = o.growTime ?? 0;
@@ -520,6 +523,16 @@ export class GrowthRD {
     u.uGrowTime.value = o.growTime ?? 0;
     u.uFadeTime.value = o.fadeTime ?? 3;
     u.uPenRate.value  = o.penRate ?? 0;
+    // Lineage: Mutation 0–100 → 0–1. A spore founds one family: random hue,
+    // curl and branch genes scaled by Mutation, re-rolled per Plant.
+    const mut = (o.mutation ?? 0) / 100;
+    u.uMutation.value = mut;
+    // Rolled only at Mutation > 0: at 0 Math.random's stream is untouched.
+    if (mut > 0 && (this._plant || !this._founderSet)) {
+      const sg = () => Math.round((Math.random() * 2 - 1) * 31 * mut);
+      u.uFounder.value.set(Math.floor(Math.random() * 64), sg(), sg());
+      this._founderSet = true;
+    }
     // The flow field is always on for hyphae — it is what makes neighbouring
     // threads run together — so it does not wait for Variation.
     u.uVar.value = 1;

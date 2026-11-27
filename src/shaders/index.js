@@ -362,6 +362,7 @@ export const GROWTH_RD_VIEW = /* glsl */ `
   uniform float uGloss;     // 0–1 specular
   uniform float uGround;    // 0–1 brightness of the low areas
   uniform float uBevel;     // texels the relief gradient spans (1–6)
+  uniform float uLineage;   // Hyphae: 1 = colour by genome hue (Mutation > 0)
 
   varying vec2 vUv;
 
@@ -425,6 +426,14 @@ export const GROWTH_RD_VIEW = /* glsl */ `
       // saturation toward 70%, easing over ~20 s, so fresh tips stand out.
       float fade = exp(-age / 20.0);
       val *= 0.6 + 0.4 * fade;
+      // Lineage: the genome's hue (GROWTH_HY_STEP, r = 1 + G, hue = G mod 64)
+      // replaces Colour as the base, so families read apart; Hue spread and
+      // the age fade still apply on top. Saturation floored at 60% — at a
+      // Look's 25% the families were near-grey and indistinguishable.
+      if (uLineage > 0.5 && !IS_CURVES && st.r > 0.5) {
+        hue = mod(floor(st.r - 1.0 + 0.5), 64.0) / 64.0 + uSpread * clamp(age / 10.0, 0.0, 1.0);
+        sat = max(sat, 0.6);
+      }
       sat *= 0.7 + 0.3 * fade;
     } else if (IS_CRYSTAL) {
       // Crystal: the latent-heat halo a faint glow round the solid; hue walks
@@ -722,6 +731,15 @@ export const GROWTH_RD_INIT = /* glsl */ `
 // exists; forks come only from the side rule, rare per step so that they
 // are spaced along the thread. Headings bend along the
 // drifting Variation field (neighbouring threads flow together) and wander.
+//
+// Lineage (Mutation > 0): r carries a genome as an exact integer, r = 1 + G,
+// so every `r > 0.5` occupancy test is untouched. G = hue + 64·curl +
+// 4096·branch, six bits each; curl and branch are signed (0 = neutral, 32…63
+// = −32…−1), so G = 0 is the neutral genome and r = 1.0 — exactly what the
+// engine wrote before lineage. A continuing tip copies its parent's genome;
+// a FORK copies it with a small random step per gene. Curl is a steady turn
+// per cell, branch scales the fork chance, hue is only colour (the view).
+// At Mutation 0 nothing reads the genome and seeds write G = 0.
 export const GROWTH_HY_STEP = /* glsl */ `
 ${GROWTH_VAR_GLSL}
   uniform sampler2D uState;
@@ -739,8 +757,20 @@ ${GROWTH_VAR_GLSL}
   uniform float     uGrowTime;
   uniform float     uFadeTime;
   uniform float     uPenRate;
+  uniform float     uMutation;  // 0–1; 0 = no lineage (the genome is never read)
+  uniform vec3      uFounder;   // spore genome: hue 0–63, curl/branch −31…31
   varying vec2 vUv;
   const float TWO_PI = 6.2831853, PI = 3.14159265;
+
+  // Genome <-> r. Integer arithmetic in float: exact below 2^24.
+  float sgn6(float u) { return u > 31.5 ? u - 64.0 : u; }   // 0…63 → −32…31
+  float uns6(float q) { return q < 0.0 ? q + 64.0 : q; }
+  vec3 genes(float r) {
+    float g = floor(r - 1.0 + 0.5);
+    float h = mod(g, 64.0); g = floor(g / 64.0);
+    return vec3(h, sgn6(mod(g, 64.0)), sgn6(floor(g / 64.0)));
+  }
+  float packG(vec3 q) { return 1.0 + q.x + 64.0 * uns6(q.y) + 4096.0 * uns6(q.z); }
 
   // Hoskins' hash12 — not fract(sin(dot)·43758): on pixel coordinates up to
   // ~1000 the sine argument reaches ~4e5, where float32 leaves too few bits
@@ -804,14 +834,36 @@ ${GROWTH_VAR_GLSL}
         // Edge: tips advance and fork less toward the frame, so threads thin
         // out and stop short of it.
         float er   = edgeRoom(vUv);
-        bool side  = diff <= 1.1781 && hsh(px, 2.0) < uBranch * 0.004 * er;
-        if ((ahead && hsh(px, 3.0) < uGrowP * er) || side) {
+        vec3 gp    = genes(par.r);
+        // Branch gene: ×0.35 … ×2.8 the fork chance. Not evaluated at 0.
+        float bk   = uMutation > 0.0 ? exp2(1.5 * gp.z / 31.0) : 1.0;
+        bool side  = diff <= 1.1781 && hsh(px, 2.0) < uBranch * 0.004 * er * bk;
+        bool grow  = ahead && hsh(px, 3.0) < uGrowP * er;
+        if (grow || side) {
           float phi = gvField(vUv) * PI;                   // the flow the threads follow
           // A light pull toward the flow and a strong random wander: at 0.12 /
           // 0.3 every thread lined up into parallel 45° bundles — circuit
           // traces, not hyphae (measured by eye on GPU renders).
           float nh  = (ahead ? h : ad) + uWander * (0.04 * sin(phi - h) + 0.6 * (hsh(px, 4.0) - 0.5));
-          o = vec4(1.0, fract(nh / TWO_PI), 0.0, par.a);
+          float r   = 1.0;
+          if (uMutation > 0.0) {
+            // Curl gene: a steady turn, up to 0.08 rad a cell (a loop of
+            // ~12 px radius at the extreme), inherited along the thread.
+            nh += 0.08 * gp.y / 31.0;
+            vec3 q = gp;
+            if (!grow) {
+              // A fork: each gene steps by a stochastically rounded random
+              // amount, up to ±8 hue / ±4 curl, branch levels at Mutation 100
+              // — so a small Mutation still mutates, just rarely. Hue steps
+              // wider: at ±4 a family's sub-lineages were barely told apart.
+              vec3 d = (vec3(hsh(px, 7.0), hsh(px, 8.0), hsh(px, 9.0)) - 0.5) * vec3(16.0, 8.0, 8.0) * uMutation;
+              q += floor(d + vec3(hsh(px, 10.0), hsh(px, 11.0), hsh(px, 12.0)));
+              q.x = mod(q.x, 64.0);
+              q.yz = clamp(q.yz, -31.0, 31.0);
+            }
+            r = packG(q);
+          }
+          o = vec4(r, fract(nh / TWO_PI), 0.0, par.a);
         }
       }
     }
@@ -822,7 +874,9 @@ ${GROWTH_VAR_GLSL}
     if (uSeedAmt > 0.0 && c.r < 0.5) {
       float s  = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeed, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
       float sp = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeedPrev, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
-      if (s - sp > 0.1 && hsh(px, 5.0) < 0.004) o = vec4(1.0, hsh(px, 6.0), 0.0, uNow);
+      // Lineage: each stroke tip founds a family of its own colour.
+      float r = uMutation > 0.0 ? packG(vec3(floor(hsh(px, 13.0) * 64.0), uFounder.yz)) : 1.0;
+      if (s - sp > 0.1 && hsh(px, 5.0) < 0.004) o = vec4(r, hsh(px, 6.0), 0.0, uNow);
     }
     // A spore: eight tips on a small ring, pointing outward, never adjacent
     // to each other (2+ texels apart), so each can grow.
@@ -830,7 +884,7 @@ ${GROWTH_VAR_GLSL}
       vec2 d = floor(vUv / uTexel) - floor(uPoint.xy / uTexel);
       float R = max(2.0, floor(uPoint.z / 3.0));
       bool spoke = (d.x == 0.0 || d.y == 0.0 || abs(d.x) == abs(d.y)) && max(abs(d.x), abs(d.y)) == R;
-      if (spoke) o = vec4(1.0, fract(atan(d.y, d.x) / TWO_PI), 0.0, uNow);
+      if (spoke) o = vec4(uMutation > 0.0 ? packG(uFounder) : 1.0, fract(atan(d.y, d.x) / TWO_PI), 0.0, uNow);
     }
     gl_FragColor = o;
   }

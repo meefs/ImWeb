@@ -9,6 +9,18 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Growth: Mutation (Hyphae) — lineage, a prototype.** Each growing Hyphae
+  thread now carries a tiny genome: a colour, a curl (a steady turn) and a
+  branch rate. A thread that keeps growing passes it on unchanged; a fork
+  passes it on with a small random change, so the colony splits into families
+  that drift apart in colour, and threads that curl more have children that
+  curl too. Each Plant founds a new family; each tip a pen stroke sprouts
+  founds its own. Mutation (Advanced, Hyphae only) sets how big the change at a
+  fork is; at 0 lineage is off and Hyphae is exactly as before — verified bit
+  for bit against the previous build. With Mutation on, threads are drawn in
+  their family's colour (Hue spread and the age fade still apply on top, and
+  saturation is at least 60%). The idea comes from the evolved creatures of
+  the ALIEN artificial-life simulator.
 - **ImWeb Remote: Tilt.** The phone or iPad's motion sensors are now three
   controllers. In ImWeb, right-click a control → **Tilt X** (toward / away from
   you), **Tilt Y** (left / right) or **Compass** (turning on the spot); on the
