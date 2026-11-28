@@ -21,7 +21,9 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   verified bit for bit against the previous build. With Mutation on, threads
   are drawn in their family's colour (Hue spread and the age fade still apply
   on top, and saturation is at least 60%); a family keeps its genome while
-  Mutation is at 0 and shows it again when it comes back. Curves is where it
+  Mutation is at 0 and shows it again when it comes back. Raising Mutation on a
+  colony that is already growing works at once: its threads join in as one
+  family per colony and diversify from there. Curves is where it
   reads best — free angles and tapering lines; Hyphae stays a one-pixel grid
   of 45° steps by nature. The first cut had a curl gene (a steady turn), which
   wound threads inward into spirals; wiggle replaced it. The idea comes from

@@ -859,6 +859,13 @@ ${GROWTH_VAR_GLSL}
           float r   = par.r;
           if (uMutation > 0.0) {
             vec3 q = gp;
+            // A thread from before Mutation was raised (G = 0) joins in now,
+            // as a family keyed to its colony's stamp — so sliding Mutation
+            // up on a growing colony shows at once.
+            if (par.r < 1.5) {
+              float sp = fract(par.a * 0.1031); sp *= sp + 33.33; sp *= sp + sp;
+              q = vec3(floor(fract(sp) * 64.0), 0.0, 0.0);
+            }
             if (!grow) {
               // A fork: each gene steps by a stochastically rounded random
               // amount, up to ±8 hue / ±4 wiggle, branch levels at Mutation 100

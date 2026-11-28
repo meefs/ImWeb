@@ -323,6 +323,15 @@ export class GrowthCurves {
     const lin = this._mut > 0;   // genes act only under Mutation
     const next = [];
     for (const t of this._tips) {
+      // A thread from before Mutation was raised has no genome: it joins in
+      // now, as a family keyed to its colony (the lineage stamp), so sliding
+      // Mutation up on a growing colony shows at once — without it only a
+      // NEW Plant ever had lineage (owner: "not sure how to see the
+      // difference between 0 and 100"). No Math.random: a hash of the stamp.
+      if (lin && !t.g) {
+        const p = Math.sin(t.stamp * 12.9898) * 43758.5453;
+        t.g = { hue: p - Math.floor(p), wig: 0, br: 0, wid: 0 };
+      }
       const g = lin ? t.g : null;
       // Wiggle ×0.44…2.3, branch ×0.35…2.8, width ×0.54…1.9.
       const wander = g ? o.wander * Math.pow(2, 1.2 * g.wig) : o.wander;
