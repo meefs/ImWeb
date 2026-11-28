@@ -9,6 +9,15 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Growth: families compete for the food (Curves).** With Mutation and Food
+  both on, a family's thickness is also its appetite: thick threads grow a
+  little faster and eat more, but starve on ground where fine ones still live.
+  No new control. Measured over four random starts of four minutes: selection
+  is real but so far mostly one-way — the growing threads get thicker over the
+  first minutes (thick, fast families reach fresh ground first) and only partly
+  swing back; a clean alternation between greedy and thrifty families is not
+  there yet. At twice this strength the Fairy rings Look went thin and dim, so
+  it is set gently.
 - **Growth Look: Fairy rings.** Mycelium with Mutation and Food and a Pen
   fade, tuned and measured: growth runs as arcs that sweep outward over fresh
   ground, starve behind themselves and return when the ground has recovered,

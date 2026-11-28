@@ -370,6 +370,14 @@ export class GrowthCurves {
       if (this._stopped(t.stamp, o)) continue;
       const er = this._edge(t.x, t.y, o.edge);
       if (er < 0.02) continue;
+      // Selection (Food and Mutation together): the width gene is also the
+      // APPETITE. A thick thread grows up to 1.19× faster and eats up to
+      // 1.41× more, but starves on ground a fine one still lives on (sleep
+      // threshold ×1.41 … ×0.71) — so greedy families win the booms and
+      // thrifty ones the lean times, and the turn-taking shows as line
+      // weight. At twice this strength the Fairy rings Look lost half its
+      // growing tips and went thin and dim (measured: ~100 against ~210).
+      const ap = F && g ? Math.pow(2, 0.5 * g.wid) : 1;
       let fi = 0, f = 1;
       if (F) {
         fi = Math.min(this._fh - 1, Math.floor(t.y / this._gh * this._fh)) * this._fw + Math.min(this._fw - 1, Math.floor(t.x / this._gw * this._fw));
@@ -377,7 +385,7 @@ export class GrowthCurves {
         if (t.sleep > 0) {
           if (f > FOOD_WAKE) t.sleep = 0;
           else { if ((t.sleep += SIM_DT) < DORMANT_MAX) next.push(t); continue; }
-        } else if (f < FOOD_SLEEP) {
+        } else if (f < FOOD_SLEEP * ap) {
           // Most starve outright; a few go dormant, the seed of the next boom.
           // All dormant, they piled up to MAX_TIPS within 75 s and forking
           // stopped — the waves damped out (measured).
@@ -400,7 +408,7 @@ export class GrowthCurves {
         const g = Math.hypot(gx, gy);
         if (g > 1e-3) t.h += o.fieldAmt * Math.min(1, g * 6) * Math.sin(Math.atan2(gy, gx) - t.h) * SIM_DT * 4;
       }
-      const step = speed * er;
+      const step = speed * er * (ap !== 1 ? Math.sqrt(ap) : 1);
       let nx = t.x + Math.cos(t.h) * step, ny = t.y + Math.sin(t.h) * step;
       if (nx < 0 || ny < 0 || nx >= this._gw || ny >= this._gh) continue;
       // Avoidance, not collision: a tip whose look-ahead (Density sets how
@@ -426,7 +434,7 @@ export class GrowthCurves {
       // The hue is drawn for any thread that HAS a genome, Mutation on or
       // off, so a family keeps its colour when Mutation comes back.
       this._pushSeg(t.x, t.y, nx, ny, o.now, t.stamp, wd, t.g ? 1 + t.g.hue : 0);
-      if (F) F[fi] = Math.max(0, f - eat * step);
+      if (F) F[fi] = Math.max(0, f - eat * step * ap);
       t.x = nx; t.y = ny;
       next.push(t);
       // A fork: a new tip off to one side, chance per cell of length.
