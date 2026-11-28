@@ -23,8 +23,10 @@
  * crosses; the ground recovers slowly. Rich ground forks more (the boom);
  * a tip on ground eaten bare goes DORMANT — kept, not drawn, not moving —
  * and wakes once the ground has recovered well past the point it fell asleep
- * at (hysteresis, so a neighbourhood wakes together: the next boom). A tip
- * dormant for DORMANT_MAX seconds dies. At Food 100 none of this runs.
+ * at (hysteresis, so a neighbourhood wakes together: the next boom). Only a
+ * share of starving tips go dormant (FOOD_SURVIVE), the rest die; a tip
+ * dormant for DORMANT_MAX seconds dies too. A colony down to its last few
+ * tips is re-sown by a spore of the last family to starve (FOOD_FLOOR). At Food 100 none of this runs.
  *
  * Where a thread may go is decided on the CPU, against a coarse occupancy
  * grid (the "sim grid", sized by Size as Hyphae's grid is): a tip whose
@@ -43,6 +45,8 @@ const FOOD_W    = 96;       // food grid columns
 const FOOD_SLEEP = 0.12;    // a tip on ground below this goes dormant …
 const FOOD_WAKE  = 0.5;     // … and wakes when it is back above this
 const DORMANT_MAX = 30;     // seconds a dormant tip survives
+const FOOD_FLOOR = 8;        // fewer tips than this and a spore re-sows (Food on only)
+const FOOD_SURVIVE = 0.25;  // share of starving tips that go dormant rather than die
 const FIELD_W   = 64;       // field read-back grid (the light threads turn toward)
 // Thickness by generation: a spore's (or stroke's) first threads are the
 // thickest, each fork 28% thinner than the thread it left — trunk to
@@ -373,7 +377,14 @@ export class GrowthCurves {
         if (t.sleep > 0) {
           if (f > FOOD_WAKE) t.sleep = 0;
           else { if ((t.sleep += SIM_DT) < DORMANT_MAX) next.push(t); continue; }
-        } else if (f < FOOD_SLEEP) { t.sleep = SIM_DT; next.push(t); continue; }
+        } else if (f < FOOD_SLEEP) {
+          // Most starve outright; a few go dormant, the seed of the next boom.
+          // All dormant, they piled up to MAX_TIPS within 75 s and forking
+          // stopped — the waves damped out (measured).
+          if (Math.random() < FOOD_SURVIVE) { t.sleep = SIM_DT; next.push(t); }
+          else this._bank = t.g ?? this._bank;     // the last to starve seeds the re-sow below
+          continue;
+        }
       }
       // Turning rate drifts (a smoothed random walk) so a thread bends in
       // long arcs rather than jittering; it is damped back toward straight.
@@ -427,6 +438,24 @@ export class GrowthCurves {
       }
     }
     this._tips = next.length > MAX_TIPS ? next.slice(0, MAX_TIPS) : next;
+    // Food never lets a colony die out for good: down to its last few tips,
+    // once a second a spore of the last family to starve lands on the richest
+    // free ground of a handful tried. Without it the Fairy rings Look went
+    // extinct within 3 minutes on 4 seeds of 6 (measured). Only with a colony
+    // that has grown before — an empty frame stays empty until planted.
+    if (F && this._everGrew && this._tips.length < FOOD_FLOOR && this._simStep % 60 === 0) {
+      let bx = -1, by = 0, bf = 0.5;
+      for (let k = 0; k < 6; k++) {
+        const x = (0.08 + 0.84 * Math.random()) * this._gw, y = (0.08 + 0.84 * Math.random()) * this._gh;
+        const f = F[Math.floor(y / this._gh * this._fh) * this._fw + Math.floor(x / this._gw * this._fw)];
+        if (f > bf && this._free(Math.floor(y) * this._gw + Math.floor(x), o)) { bx = x; by = y; bf = f; }
+      }
+      if (bx >= 0) {
+        const g = this._mutate(this._bank) ?? this._founder();
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; this._spawn(bx + Math.cos(a) * 1.5, by + Math.sin(a) * 1.5, a, o.now, g); }
+      }
+    }
+    if (this._tips.length) this._everGrew = true;
   }
 
   // Sprouting along strokes: a small read-back of the seed every few frames;
@@ -489,6 +518,7 @@ export class GrowthCurves {
       this._occ.fill(0);
       this._occId.fill(0);
       this._food.fill(1);
+      this._everGrew = false; this._bank = null;
       this._needsClear = false;
       this._acc = 0;
     }

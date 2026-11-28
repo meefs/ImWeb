@@ -9,6 +9,15 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Growth Look: Fairy rings.** Mycelium with Mutation and Food and a Pen
+  fade, tuned and measured: growth runs as arcs that sweep outward over fresh
+  ground, starve behind themselves and return when the ground has recovered,
+  coloured by family. Growing tips swing between about 300 and 50 every 20–30
+  seconds and the piece keeps living (six random starts, three minutes each).
+  Two changes to Food came out of tuning it: most starving tips now die rather
+  than all going dormant (dormant ones piled up to the 3,000-tip limit and the
+  waves died away), and a colony down to its last few tips is re-sown by a
+  spore of the last family to starve, so Food never ends in an empty frame.
 - **A visit counter.** imweb.image-ine.org now counts page opens with
   GoatCounter, hosted by Tom Demeyer on the same server
   (stats.imweb.image-ine.org). It keeps only the number of opens per day and

@@ -120,4 +120,20 @@ export const GROWTH_LOOKS = [
     // Lichen is matte: LOOK_BASE's gloss 25 lit every plate like wet plastic.
     'growth.gloss': 5,
     'growth.relief': 30 } },
+  // Fairy rings: Mycelium with lineage and an energy budget (Curves). The
+  // ground holds limited Food and every line fades (Pen), so growth runs as
+  // fronts — arcs that sweep outward over fresh ground, starve behind
+  // themselves and come back when the ground has recovered, as a fairy ring
+  // does; the piece keeps living. Mutation colours the fronts by family and
+  // lets thickness and habit drift. Hue spread is low so a family's colour is
+  // its own, not its age's. Measured on the GPU: growing tips swing about
+  // 300 ↔ 50 every 20–30 s; Food 40 with Lifetime 40 went extinct at 40 s,
+  // Mutation 60 washed the families into a rainbow within a minute.
+  { name: 'Fairy rings', values: { ...LOOK_BASE,
+    'growth.mode': 4, 'growth.scale': 15, 'growth.variation': 45, 'growth.hyBranch': 70,
+    'growth.mutation': 35, 'growth.food': 50,
+    'growth.fadeStyle': 1, 'growth.lifetime': 25,
+    'growth.relief': 0, 'growth.ground': 4, 'growth.gloss': 0,
+    'growth.hue': 40, 'growth.sat': 60, 'growth.spread': 10, 'growth.plantSize': 1 },
+    plants: [[24, 28], [76, 70], [22, 74], [78, 26]] },
 ];
