@@ -9,6 +9,17 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Growth: Food (Curves) — an energy budget, a prototype.** The ground now
+  holds food. A growing thread eats what it crosses and the ground recovers
+  slowly; rich ground makes threads fork more, and on ground eaten bare a tip
+  goes dormant until it has recovered, then wakes with its neighbours. Food
+  (Advanced, Curves only) is how much there is: 100 = unlimited, the engine
+  exactly as before (verified bit for bit); lower = scarcer. Around 30–60
+  growth comes in a bigger boom and a crash; near 10 it is starved — sparse,
+  slow, and still growing long after an unlimited colony has stopped (measured:
+  tips alive at 60 s, 22 against 0). It shows best with a fade (Pen): faded
+  ground is recolonised in waves, about every 20 s at Food 30. The second idea
+  taken from the ALIEN artificial-life simulator, after Mutation.
 - **Growth: Mutation (Hyphae and Curves) — lineage, a prototype.** Each
   growing thread now carries a tiny genome: a colour, a wiggle (how straight
   or meandering it runs), a branch rate and — in Curves — a thickness. A

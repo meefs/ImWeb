@@ -1533,7 +1533,7 @@ async function main() {
       1: ["msStep", "msFine", "msCoarse", "msBias"],
       2: ["crFold", "crAniso", "crAngle", "crHeat", "crNoise", "crRingGap"],
       3: ["hyBranch", "mutation"],
-      4: ["hyBranch", "hyDensity", "mutation"],
+      4: ["hyBranch", "hyDensity", "mutation", "food"],
       5: ["rest", "spores", "ncaModel"],
     };
     // A row shows if its id is listed for the CURRENT engine — so one id can
@@ -12060,6 +12060,7 @@ void main() {
         hyBranch: ps.get("growth.hyBranch").value,
         hyDensity: ps.get("growth.hyDensity").value,
         mutation: ps.get("growth.mutation").value,
+        food: ps.get("growth.food").value,
         crFold:   ps.get("growth.crFold").value,
         crAniso:  ps.get("growth.crAniso").value,
         crAngle:  ps.get("growth.crAngle").value,
