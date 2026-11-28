@@ -7682,9 +7682,9 @@ export function registerCoreParameters(ps) {
     id: "growth.hyBranch", label: "Branching", group: "growth",
     type: PARAM_TYPE.CONTINUOUS, min: 0, max: 100, value: 30, step: 1,
   });
-  // Hyphae: Mutation — lineage. Each tip carries a tiny genome (hue, curl,
-  // branch); a fork copies its parent's with a random step this size, so
-  // families diverge in colour and habit. 0 = no lineage: the engine runs
+  // Hyphae and Curves: Mutation — lineage. Each tip carries a tiny genome
+  // (hue, wiggle, branch; in Curves also width); a fork copies its parent's
+  // with a random step this size, so families diverge in colour and habit. 0 = no lineage: the engine runs
   // exactly as before (existing Looks and states unchanged). Group 'growth',
   // captured by Display States like Branching — a plain number, no index.
   ps.register({

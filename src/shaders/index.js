@@ -430,8 +430,10 @@ export const GROWTH_RD_VIEW = /* glsl */ `
       // replaces Colour as the base, so families read apart; Hue spread and
       // the age fade still apply on top. Saturation floored at 60% — at a
       // Look's 25% the families were near-grey and indistinguishable.
-      if (uLineage > 0.5 && !IS_CURVES && st.r > 0.5) {
-        hue = mod(floor(st.r - 1.0 + 0.5), 64.0) / 64.0 + uSpread * clamp(age / 10.0, 0.0, 1.0);
+      // Curves writes the hue straight into g as 1 + hue (0 = no lineage).
+      float lh = IS_CURVES ? st.g - 1.0 : (st.r > 0.5 ? mod(floor(st.r - 1.0 + 0.5), 64.0) / 64.0 : -1.0);
+      if (uLineage > 0.5 && lh >= 0.0) {
+        hue = lh + uSpread * clamp(age / 10.0, 0.0, 1.0);
         sat = max(sat, 0.6);
       }
       sat *= 0.7 + 0.3 * fade;
@@ -733,12 +735,15 @@ export const GROWTH_RD_INIT = /* glsl */ `
 // drifting Variation field (neighbouring threads flow together) and wander.
 //
 // Lineage (Mutation > 0): r carries a genome as an exact integer, r = 1 + G,
-// so every `r > 0.5` occupancy test is untouched. G = hue + 64·curl +
-// 4096·branch, six bits each; curl and branch are signed (0 = neutral, 32…63
-// = −32…−1), so G = 0 is the neutral genome and r = 1.0 — exactly what the
-// engine wrote before lineage. A continuing tip copies its parent's genome;
-// a FORK copies it with a small random step per gene. Curl is a steady turn
-// per cell, branch scales the fork chance, hue is only colour (the view).
+// so every `r > 0.5` occupancy test is untouched. G = hue + 64·wiggle +
+// 4096·branch, six bits each; wiggle and branch are signed (0 = neutral,
+// 32…63 = −32…−1), so G = 0 is the neutral genome and r = 1.0 — exactly what
+// the engine wrote before lineage. A continuing tip copies its parent's
+// genome; a FORK copies it with a small random step per gene. Wiggle scales
+// how much the thread wanders (straight families, meandering families),
+// branch scales the fork chance, hue is only colour (the view). The second
+// gene was first a CURL — a steady turn per cell — and wound threads inward
+// into spirals (owner, 2026-11-28); wiggle has no net turning.
 // At Mutation 0 nothing reads the genome (it is only copied on) and seeds
 // write G = 0.
 export const GROWTH_HY_STEP = /* glsl */ `
@@ -759,7 +764,7 @@ ${GROWTH_VAR_GLSL}
   uniform float     uFadeTime;
   uniform float     uPenRate;
   uniform float     uMutation;  // 0–1; 0 = no lineage (the genome is never read)
-  uniform vec3      uFounder;   // spore genome: hue 0–63, curl/branch −31…31
+  uniform vec3      uFounder;   // spore genome: hue 0–63, wiggle/branch −31…31
   varying vec2 vUv;
   const float TWO_PI = 6.2831853, PI = 3.14159265;
 
@@ -845,19 +850,18 @@ ${GROWTH_VAR_GLSL}
           // A light pull toward the flow and a strong random wander: at 0.12 /
           // 0.3 every thread lined up into parallel 45° bundles — circuit
           // traces, not hyphae (measured by eye on GPU renders).
-          float nh  = (ahead ? h : ad) + uWander * (0.04 * sin(phi - h) + 0.6 * (hsh(px, 4.0) - 0.5));
+          // Wiggle gene: ×0.44 … ×2.3 the wander. Exactly 1 at Mutation 0.
+          float wk  = uMutation > 0.0 ? exp2(1.2 * gp.y / 31.0) : 1.0;
+          float nh  = (ahead ? h : ad) + uWander * wk * (0.04 * sin(phi - h) + 0.6 * (hsh(px, 4.0) - 0.5));
           // At Mutation 0 the genome is still handed on, untouched and unread,
           // so a family survives Mutation being turned off and on again. A
           // colony that never had lineage has r = 1.0 here, as before.
           float r   = par.r;
           if (uMutation > 0.0) {
-            // Curl gene: a steady turn, up to 0.08 rad a cell (a loop of
-            // ~12 px radius at the extreme), inherited along the thread.
-            nh += 0.08 * gp.y / 31.0;
             vec3 q = gp;
             if (!grow) {
               // A fork: each gene steps by a stochastically rounded random
-              // amount, up to ±8 hue / ±4 curl, branch levels at Mutation 100
+              // amount, up to ±8 hue / ±4 wiggle, branch levels at Mutation 100
               // — so a small Mutation still mutates, just rarely. Hue steps
               // wider: at ±4 a family's sub-lineages were barely told apart.
               vec3 d = (vec3(hsh(px, 7.0), hsh(px, 8.0), hsh(px, 9.0)) - 0.5) * vec3(16.0, 8.0, 8.0) * uMutation;
@@ -878,9 +882,9 @@ ${GROWTH_VAR_GLSL}
     if (uSeedAmt > 0.0 && c.r < 0.5) {
       float s  = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeed, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
       float sp = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeedPrev, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
-      // Lineage: each stroke tip founds a family of its own — colour, curl
+      // Lineage: each stroke tip founds a family of its own — colour, wiggle
       // and branch — not the spore's founder, which only a Plant re-rolls:
-      // pen-only play then curled every stroke the same way for good.
+      // pen-only play then gave every stroke the same habit for good.
       float r = uMutation > 0.0 ? packG(vec3(floor(hsh(px, 13.0) * 64.0),
         floor((vec2(hsh(px, 14.0), hsh(px, 15.0)) - 0.5) * 62.0 * uMutation + 0.5))) : 1.0;
       if (s - sp > 0.1 && hsh(px, 5.0) < 0.004) o = vec4(r, hsh(px, 6.0), 0.0, uNow);
@@ -901,14 +905,15 @@ ${GROWTH_VAR_GLSL}
 // Each tip step is one segment, drawn as an instanced quad in TARGET pixels
 // and shaded by distance to the segment: anti-aliased, round-capped, so the
 // joints between steps are seamless. State layout as the other engines: r =
-// coverage, b = birth time (lineage clock), a = lineage stamp.
+// coverage, b = birth time (lineage clock), a = lineage stamp. g = 1 + the
+// thread's genome hue under Mutation, 0 otherwise (as before lineage).
 export const GROWTH_CURVE_VERT = /* glsl */ `
   attribute vec4 aSeg;    // x0, y0, x1, y1 in target pixels
-  attribute vec3 aMeta;   // birth time, lineage stamp, half line width (px)
+  attribute vec4 aMeta;   // birth time, lineage stamp, half line width (px), 1 + genome hue (0 = none)
   uniform vec2  uSize;    // target size, pixels
   varying vec2 vPix;
   varying vec4 vSeg;
-  varying vec3 vMeta;
+  varying vec4 vMeta;
   void main() {
     vec2 a = aSeg.xy, b = aSeg.zw, d = b - a;
     float len = length(d);
@@ -923,13 +928,13 @@ export const GROWTH_CURVE_VERT = /* glsl */ `
 export const GROWTH_CURVE_FRAG = /* glsl */ `
   varying vec2 vPix;
   varying vec4 vSeg;
-  varying vec3 vMeta;
+  varying vec4 vMeta;
   void main() {
     vec2 a = vSeg.xy, ba = vSeg.zw - a, pa = vPix - a;
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
     float cov = clamp(vMeta.z + 0.5 - length(pa - ba * h), 0.0, 1.0);
     if (cov <= 0.0) discard;
-    gl_FragColor = vec4(cov, 0.0, vMeta.x, vMeta.y);
+    gl_FragColor = vec4(cov, vMeta.w, vMeta.x, vMeta.y);
   }
 `;
 // Wipes pixels whose lineage has fully faded (same rule as the view's fade),

@@ -1533,7 +1533,7 @@ async function main() {
       1: ["msStep", "msFine", "msCoarse", "msBias"],
       2: ["crFold", "crAniso", "crAngle", "crHeat", "crNoise", "crRingGap"],
       3: ["hyBranch", "mutation"],
-      4: ["hyBranch", "hyDensity"],
+      4: ["hyBranch", "hyDensity", "mutation"],
       5: ["rest", "spores", "ncaModel"],
     };
     // A row shows if its id is listed for the CURRENT engine — so one id can

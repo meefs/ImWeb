@@ -405,6 +405,7 @@ export class GrowthRD {
       this._curves.render({
         gridRes: this._w >= this._h ? this._w : this._h, aspect: o.aspect, viewRes: o.viewRes,
         dt: o.speed > 0 ? step : 0, speed: o.speed, variation: o.variation,
+        mutation: (o.mutation ?? 0) / 100,
         branch: (o.hyBranch ?? 30) / 100, edge: (o.edge ?? 0) / 100, density: (o.hyDensity ?? 31) / 100,
         now: this._clock, growTime: o.growTime, fadeTime: o.fadeTime, penRate: o.penRate,
         seedTex: o.seedTex, seedAmt: o.seedTex ? o.seedAmt : 0,
@@ -441,7 +442,7 @@ export class GrowthRD {
     v.uSpread.value   = o.spread;
     v.uColonies.value = o.colonies ?? 0;
     v.uContrast.value = o.contrast;
-    v.uLineage.value  = mode === MODE_HYPHAE && (o.mutation ?? 0) > 0 ? 1 : 0;
+    v.uLineage.value  = (mode === MODE_HYPHAE || mode === MODE_CURVES) && (o.mutation ?? 0) > 0 ? 1 : 0;
     v.uMode.value     = mode;
     v.uNow.value      = this._clock;
     v.uGrowTime.value = o.growTime ?? 0;
@@ -524,7 +525,7 @@ export class GrowthRD {
     u.uFadeTime.value = o.fadeTime ?? 3;
     u.uPenRate.value  = o.penRate ?? 0;
     // Lineage: Mutation 0–100 → 0–1. A spore founds one family: random hue,
-    // curl and branch genes scaled by Mutation, re-rolled per Plant.
+    // wiggle and branch genes scaled by Mutation, re-rolled per Plant.
     const mut = (o.mutation ?? 0) / 100;
     u.uMutation.value = mut;
     // Rolled only at Mutation > 0: at 0 Math.random's stream is untouched.
