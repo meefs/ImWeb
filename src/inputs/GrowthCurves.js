@@ -115,6 +115,21 @@ class AsyncRead {
   }
 }
 
+// Selection strengths: exponents of 2 per unit of the width gene (−1 fine …
+// +1 thick). A thick thread grows up to 1.19× faster and eats up to 1.41×
+// more, starves on ground a fine one still lives on (threshold ×1.41 … ×0.71)
+// and forks HALF as often; a fine one forks twice as often. Measured over
+// 6-minute runs (mean width gene of the growing tips, 5 s samples):
+//   fork 0            thick wins outright: +0.52, +0.60
+//   fork 1            balanced, swinging both ways: −0.18, +0.27, range −0.8 … +0.9
+//   fork 1, survive 1.5   fine wins outright: −0.57, −0.61
+// Speed alone decides the fronts (they always sit on fresh ground), so thick
+// needed a cost that bites there — fewer forks — not one that only bites on
+// bare ground. eat/thr at twice these values thinned the Fairy rings Look to
+// half its growing tips. Exported so a tuning probe can vary them; the app
+// never does.
+export const SEL = { speed: 0.25, eat: 0.5, thr: 0.5, fork: 1, survive: 0 };
+
 export class GrowthCurves {
   /** @param blit (material, target) → draws a full-screen quad, from GrowthRD */
   constructor(renderer, blit) {
@@ -372,13 +387,10 @@ export class GrowthCurves {
       const er = this._edge(t.x, t.y, o.edge);
       if (er < 0.02) continue;
       // Selection (Food and Mutation together): the width gene is also the
-      // APPETITE. A thick thread grows up to 1.19× faster and eats up to
-      // 1.41× more, but starves on ground a fine one still lives on (sleep
-      // threshold ×1.41 … ×0.71) — so greedy families win the booms and
-      // thrifty ones the lean times, and the turn-taking shows as line
-      // weight. At twice this strength the Fairy rings Look lost half its
-      // growing tips and went thin and dim (measured: ~100 against ~210).
-      const ap = F && g ? Math.pow(2, 0.5 * g.wid) : 1;
+      // APPETITE — see SEL. w = 0 (no genome, or Food off) leaves every
+      // factor exactly 1.
+      const w = F && g ? g.wid : 0;
+      const ap = w ? Math.pow(2, SEL.eat * w) : 1, thr = w ? Math.pow(2, SEL.thr * w) : 1;
       let fi = 0, f = 1;
       if (F) {
         fi = Math.min(this._fh - 1, Math.floor(t.y / this._gh * this._fh)) * this._fw + Math.min(this._fw - 1, Math.floor(t.x / this._gw * this._fw));
@@ -386,11 +398,11 @@ export class GrowthCurves {
         if (t.sleep > 0) {
           if (f > FOOD_WAKE) t.sleep = 0;
           else { if ((t.sleep += SIM_DT) < DORMANT_MAX) next.push(t); continue; }
-        } else if (f < FOOD_SLEEP * ap) {
+        } else if (f < FOOD_SLEEP * thr) {
           // Most starve outright; a few go dormant, the seed of the next boom.
           // All dormant, they piled up to MAX_TIPS within 75 s and forking
           // stopped — the waves damped out (measured).
-          if (Math.random() < FOOD_SURVIVE) { t.sleep = SIM_DT; next.push(t); }
+          if (Math.random() < FOOD_SURVIVE * (w ? Math.pow(2, -SEL.survive * w) : 1)) { t.sleep = SIM_DT; next.push(t); }
           else this._bank = t.g ?? this._bank;     // the last to starve seeds the re-sow below
           continue;
         }
@@ -409,7 +421,7 @@ export class GrowthCurves {
         const g = Math.hypot(gx, gy);
         if (g > 1e-3) t.h += o.fieldAmt * Math.min(1, g * 6) * Math.sin(Math.atan2(gy, gx) - t.h) * SIM_DT * 4;
       }
-      const step = speed * er * (ap !== 1 ? Math.sqrt(ap) : 1);
+      const step = speed * er * (w ? Math.pow(2, SEL.speed * w) : 1);
       let nx = t.x + Math.cos(t.h) * step, ny = t.y + Math.sin(t.h) * step;
       if (nx < 0 || ny < 0 || nx >= this._gw || ny >= this._gh) continue;
       // Avoidance, not collision: a tip whose look-ahead (Density sets how
@@ -440,7 +452,7 @@ export class GrowthCurves {
       t.x = nx; t.y = ny;
       next.push(t);
       // A fork: a new tip off to one side, chance per cell of length.
-      if (next.length + this._tips.length < MAX_TIPS * 2 && Math.random() < branch * (F ? 1 + sc * (2 * f - 1) : 1) * 0.02 * step * er) {   // Food: at full scarcity rich ground forks 2×, bare ground not at all
+      if (next.length + this._tips.length < MAX_TIPS * 2 && Math.random() < branch * (F ? 1 + sc * (2 * f - 1) : 1) * (w ? Math.pow(2, -SEL.fork * w) : 1) * 0.02 * step * er) {   // Food: at full scarcity rich ground forks 2×, bare ground not at all
         const side = Math.random() < 0.5 ? -1 : 1;
         const h = t.h + side * (0.6 + 0.5 * Math.random());
         const off = 0.8 + wd / 2;   // start clear of the parent's edge
