@@ -792,6 +792,7 @@ export class Parameter {
       "sound-bass": "BAS",
       "sound-mid": "MID",
       "sound-high": "HIG",
+      growth: "GRW",
       random: "RND",
       seq: "SEQ",
       fixed: "FXD",

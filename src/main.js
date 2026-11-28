@@ -12076,6 +12076,7 @@ void main() {
         ncaModel: ps.get("growth.ncaModel").value,
         contrast: ps.get("growth.contrast").value,
       });
+      ctrl.feedGrowth(growthRD.activity, dt);   // the Growth activity controller
     }
 
     // Run compositing pipeline

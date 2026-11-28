@@ -353,6 +353,7 @@ export class GrowthCurves {
       for (let i = 0; i < F.length; i++) F[i] += (1 - F[i]) * k;
     }
     const next = [];
+    let grew = 0;
     for (const t of this._tips) {
       // A thread from before Mutation was raised has no genome: it joins in
       // now, as a family keyed to its colony (the lineage stamp), so sliding
@@ -435,6 +436,7 @@ export class GrowthCurves {
       // off, so a family keeps its colour when Mutation comes back.
       this._pushSeg(t.x, t.y, nx, ny, o.now, t.stamp, wd, t.g ? 1 + t.g.hue : 0);
       if (F) F[fi] = Math.max(0, f - eat * step * ap);
+      grew++;
       t.x = nx; t.y = ny;
       next.push(t);
       // A fork: a new tip off to one side, chance per cell of length.
@@ -446,6 +448,7 @@ export class GrowthCurves {
       }
     }
     this._tips = next.length > MAX_TIPS ? next.slice(0, MAX_TIPS) : next;
+    this._grew = grew;
     // Food never lets a colony die out for good: down to its last few tips,
     // once a second a spore of the last family to starve lands on the richest
     // free ground of a handful tried. Without it the Fairy rings Look went
@@ -575,6 +578,8 @@ export class GrowthCurves {
   }
 
   get tipCount() { return this._tips.length; }
+  /** Tips that grew in the last sim step (dormant and blocked ones do not count). */
+  get activeCount() { return this._tips.length ? (this._grew ?? 0) : 0; }
 
   dispose() {
     for (const t of this._t) t?.dispose();

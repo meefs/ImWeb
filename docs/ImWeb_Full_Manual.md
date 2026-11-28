@@ -1049,7 +1049,7 @@ plants, so a Look's name always gives its look.
 
 | Control | What it does |
 |---|---|
-| **Look** | Mitosis · Lichen · Coral · Snowflake · Mycelium. Loads the whole look |
+| **Look** | Mitosis · Lichen · Coral · Snowflake · Mycelium · Neural lichen · Lichen timelapse · Fairy rings. Loads the whole look |
 | **Speed** | How fast it grows |
 | **Size** | How large the pattern's features are (stripes, cells, crystal), over about 5× from 0 to 100. Sweeping it live keeps the growth: it swells or tightens |
 | **Variation** | How much the size changes across the canvas: fine lace in some areas, broad bands in others, drifting slowly. Works at any Size |
@@ -1081,6 +1081,16 @@ plants, so a Look's name always gives its look.
   thread fades from when it was drawn, so the tips stay bright and leave a
   fading trail. (Engine: Curves. **GrowMode → Hyphae** in Advanced gives the
   older one-pixel stepped threads.)
+- **Fairy rings:** Mycelium with families and hunger. Each spore founds a
+  family with its own colour, thickness and habit, and forks pass these on
+  with small changes (**Mutation**, in Advanced). The ground holds limited
+  **Food** (Advanced; 100 = unlimited): threads eat what they cross and the
+  ground recovers slowly, so growth runs as arcs that sweep over fresh
+  ground, starve behind themselves and come back — a boom and a crash every
+  20–30 seconds, for as long as you leave it. With both on, thick families
+  grow faster and eat more but starve sooner than fine ones. Raising
+  Mutation on a growing colony shows at once in new growth; lines already
+  drawn keep their colour.
 
 **Advanced** (collapsed) holds everything else, and shows only what applies
 to the current Look's engine: Pattern A/B and Zones, Feed/Kill offsets,
@@ -2544,6 +2554,19 @@ Audio-reactive controllers from microphone input (requires browser permission on
 | Sound-High | Energy in high range (6+ kHz) |
 
 Updated at 60 Hz from the Web Audio API AnalyserNode. The VU meter in the status bar visualises all four bands.
+
+---
+
+#### Growth activity
+
+How much of a Growth colony is growing right now, as a controller: right-click
+any control → **Growth activity**. It follows the number of threads growing —
+near 1 in a boom, near 0 in a crash — so the Fairy rings Look, or any Mycelium
+colony, becomes a slow wave you can put on anything else: feedback, a colour,
+a level. It ranges itself against its own recent peak, so it uses the whole
+range at any Size or Food. Works with the thread engine (GrowMode Curves, as
+in Mycelium and Fairy rings) while Growth is routed somewhere; the other Growth
+engines give 0.
 
 ---
 

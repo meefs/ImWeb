@@ -121,6 +121,8 @@ export class ControllerManager {
     // Listener binds lazily: only with permission AND a mapped param.
     // shake / mic come only from ImWeb Remote (see feedMotion): 0 = at rest.
     this.motion  = { tiltX: 0.5, tiltY: 0.5, compass: 0, shake: 0, mic: 0, north: 0.5 };
+    this.growth  = 0;      // Growth activity 0–1 (the 'growth' controller), fed by main.js
+    this._growthPeak = 0;  // its auto-range: a slowly forgetting maximum
     this._motionBound = false;
     this._motionPermission = 'unknown'; // 'unknown' | 'granted' | 'denied'
     this.modifiers = { capsLock: false, shift: false, ctrl: false, alt: false, meta: false };
@@ -518,6 +520,7 @@ export class ControllerManager {
     if (t === 'shake') return this.motion.shake;
     if (t === 'north') return this.motion.north;
     if (t === 'remote-mic') return this.motion.mic;
+    if (t === 'growth') return this.growth;
     if (t === 'rand1') return this.rand[0].val;
     if (t === 'rand2') return this.rand[1].val;
     if (t === 'rand3') return this.rand[2].val;
@@ -939,6 +942,27 @@ export class ControllerManager {
       if (Number.isFinite(v)) this.motion[k] = Math.max(0, Math.min(1, v));
     }
     this._driveMotion();
+  }
+
+  /**
+   * Growth activity: how much of the colony is growing right now, as a
+   * controller — the boom and crash of Food, or any Curves colony's rise and
+   * fall, driving any other parameter. `active` is the count of tips that
+   * grew this frame (GrowthRD.activity). There is no natural full scale — 60
+   * tips or 600 depending on Size, Branching and Food — so it is ranged
+   * against its own recent peak, which forgets at 1% a second: a boom reads
+   * near 1 and a crash near 0 at any setting. Eased over ~0.3 s, because the
+   * raw count jumps as tips fork and die.
+   */
+  feedGrowth(active, dt) {
+    const d = Math.min(Math.max(dt, 0), 0.1);
+    this._growthPeak = Math.max(active, this._growthPeak * Math.pow(0.99, d), 40);
+    const prev = this.growth;
+    this.growth += (Math.min(1, active / this._growthPeak) - this.growth) * (1 - Math.exp(-d / 0.3));
+    if (Math.abs(this.growth - prev) < 1e-4) return;   // nothing to say
+    this.ps.getAll().forEach(p => {
+      if (p.controller?.type === 'growth' && this._checkModifiers(p.controller.modifiers)) p.setNormalized(this.growth);
+    });
   }
 
   /** Drive assigned params reactively (same pattern as mouse-x/y). */

@@ -261,6 +261,10 @@ export class GrowthRD {
     }
   }
 
+  /** Tips growing right now — the 'growth' controller's input. Curves only:
+   *  the other engines grow on the GPU and keep no count. */
+  get activity() { return this._mode === MODE_CURVES ? (this._curves?.activeCount ?? 0) : 0; }
+
   /** Queue one spore. x, y in 0–1 (y up), r as a fraction of grid height. */
   plant(x, y, r) { this._plant = { x, y, r }; }
 

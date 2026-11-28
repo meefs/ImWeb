@@ -9,6 +9,13 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Controller: Growth activity.** How much of a Growth colony is growing
+  right now drives any other control: right-click a control → **Growth
+  activity** (badge GRW). Near 1 in a boom, near 0 in a crash, eased over a
+  third of a second and ranged against its own recent peak so it fills the
+  range at any setting. With the Fairy rings Look a driven control swung
+  100 → 3 → 100 → 1 over 70 seconds (measured in the app). Thread engine
+  (Curves) only — the other Growth engines grow on the GPU and keep no count.
 - **Growth: families compete for the food (Curves).** With Mutation and Food
   both on, a family's thickness is also its appetite: thick threads grow a
   little faster and eat more, but starve on ground where fine ones still live.
