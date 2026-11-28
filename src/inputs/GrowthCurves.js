@@ -10,6 +10,22 @@
  * r = coverage (0–1, not 0/1), b = birth time on the lineage clock, a =
  * lineage stamp — so Colour, Colonies, Fade, Details and Relief all work.
  *
+ * Lineage (Mutation > 0): every tip carries a genome { hue 0–1, wig, br, wid
+ * each −1…1 }. A fork copies its parent's with a random step per gene; a
+ * spore founds one family, each stroke sprout its own. wig scales how much
+ * the thread wanders, br the fork chance, wid the line width (on top of the
+ * taper by generation); hue is written into the target's g channel as
+ * 1 + hue for the view. At Mutation 0 no genome is made, nothing reads one,
+ * g stays 0 and Math.random's stream is untouched — the engine as before.
+ *
+ * Food (< 100): an energy budget, held in a coarse grid over the frame
+ * (FOOD_W across), 1 = untouched ground. A growing tip eats the ground it
+ * crosses; the ground recovers slowly. Rich ground forks more (the boom);
+ * a tip on ground eaten bare goes DORMANT — kept, not drawn, not moving —
+ * and wakes once the ground has recovered well past the point it fell asleep
+ * at (hysteresis, so a neighbourhood wakes together: the next boom). A tip
+ * dormant for DORMANT_MAX seconds dies. At Food 100 none of this runs.
+ *
  * Where a thread may go is decided on the CPU, against a coarse occupancy
  * grid (the "sim grid", sized by Size as Hyphae's grid is): a tip whose
  * look-ahead lands on another thread stops there, so threads keep clear of
@@ -23,6 +39,10 @@ const MAX_TIPS  = 3000;     // no branching past this — Hyphae once hit 41 000
 const MAX_SEGS  = 16384;    // segments drawn per frame (instance buffer size)
 const SIM_DT    = 1 / 60;   // fixed sim step, seconds
 const SEED_W    = 128;      // stroke read-back grid (sprouting along strokes)
+const FOOD_W    = 96;       // food grid columns
+const FOOD_SLEEP = 0.12;    // a tip on ground below this goes dormant …
+const FOOD_WAKE  = 0.5;     // … and wakes when it is back above this
+const DORMANT_MAX = 30;     // seconds a dormant tip survives
 const FIELD_W   = 64;       // field read-back grid (the light threads turn toward)
 // Thickness by generation: a spore's (or stroke's) first threads are the
 // thickest, each fork 28% thinner than the thread it left — trunk to
@@ -119,9 +139,9 @@ export class GrowthCurves {
       -1, -1, 0,  1, -1, 0,  1, 1, 0,  -1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this._segA = new Float32Array(MAX_SEGS * 4);
-    this._metaA = new Float32Array(MAX_SEGS * 3);
+    this._metaA = new Float32Array(MAX_SEGS * 4);
     g.setAttribute('aSeg',  new THREE.InstancedBufferAttribute(this._segA, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aMeta', new THREE.InstancedBufferAttribute(this._metaA, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aMeta', new THREE.InstancedBufferAttribute(this._metaA, 4).setUsage(THREE.DynamicDrawUsage));
     g.instanceCount = 0;
     this._geom = g;
     this._segMat = new THREE.ShaderMaterial({
@@ -179,15 +199,31 @@ export class GrowthCurves {
   plant(x, y, r, now) {
     const cx = x * this._gw, cy = y * this._gh;
     const R = Math.max(1.5, r * this._gh * 0.35);
+    const g = this._founder();   // one family per spore
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
-      this._spawn(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a, now);
+      this._spawn(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a, now, g);
     }
   }
 
-  _spawn(x, y, h, stamp) {
+  /** A new family's genome — null at Mutation 0 (and no Math.random call). */
+  _founder() {
+    const m = this._mut;
+    if (!(m > 0)) return null;
+    const s = () => (Math.random() * 2 - 1) * 0.7 * m;
+    return { hue: Math.random(), wig: s(), br: s(), wid: s() };
+  }
+  /** A fork's genome: the parent's, each gene stepped by up to ±k·Mutation. */
+  _mutate(g) {
+    const m = this._mut;
+    if (!g || !(m > 0)) return g;
+    const s = (v) => Math.min(1, Math.max(-1, v + (Math.random() * 2 - 1) * 0.35 * m));
+    return { hue: (g.hue + (Math.random() * 2 - 1) * 0.12 * m + 1) % 1, wig: s(g.wig), br: s(g.br), wid: s(g.wid) };
+  }
+
+  _spawn(x, y, h, stamp, g = null) {
     if (this._tips.length >= MAX_TIPS) return;
-    this._tips.push({ x, y, h, w: 0, stamp, gen: 0, stuck: 0, id: this._nextId++ });
+    this._tips.push({ x, y, h, w: 0, stamp, gen: 0, stuck: 0, id: this._nextId++, g });
   }
 
   /**
@@ -223,6 +259,8 @@ export class GrowthCurves {
       this._occId = new Int32Array(gw * gh);
       this._occT = new Int32Array(gw * gh);
       this._occB = new Float32Array(gw * gh);   // birth time of each cell's piece
+      this._fw = FOOD_W; this._fh = Math.max(1, Math.round(FOOD_W * gh / gw));
+      this._food = new Float32Array(this._fw * this._fh).fill(1);
     }
     if (tw !== this._tw || th !== this._th) {
       this._tw = tw; this._th = th;
@@ -282,25 +320,61 @@ export class GrowthCurves {
     }
   }
 
-  _pushSeg(x0, y0, x1, y1, birth, stamp, width) {
+  _pushSeg(x0, y0, x1, y1, birth, stamp, width, hue) {
     if (this._nSeg >= MAX_SEGS) return;
     const sx = this._tw / this._gw, sy = this._th / this._gh, i = this._nSeg++;
     this._segA[i * 4] = x0 * sx; this._segA[i * 4 + 1] = y0 * sy;
     this._segA[i * 4 + 2] = x1 * sx; this._segA[i * 4 + 3] = y1 * sy;
-    this._metaA[i * 3] = birth; this._metaA[i * 3 + 1] = stamp;
-    this._metaA[i * 3 + 2] = Math.max(0.5, 0.5 * width * sx);   // half width, target px
+    this._metaA[i * 4] = birth; this._metaA[i * 4 + 1] = stamp;
+    this._metaA[i * 4 + 2] = Math.max(0.5, 0.5 * width * sx);   // half width, target px
+    this._metaA[i * 4 + 3] = hue;                               // 1 + genome hue, 0 = none
   }
 
   /** One fixed sim step for every tip. */
   _step(o) {
     this._simStep++;
     const speed = o.cellsPerSec * SIM_DT;
-    const wander = o.wander, branch = o.branch;
+    const lin = this._mut > 0;   // genes act only under Mutation
+    // Food: scarcity 0 (off) … 1. A food cell feeds ~12 thread crossings when
+    // plentiful down to ~1.2 when scarce, and recovers in ~8 … 40 s.
+    const sc = 1 - (o.food ?? 1), F = sc > 0 ? this._food : null;
+    let eat = 0;
+    if (F) {
+      const passes = 12 - 10.8 * sc, cell = this._gw / this._fw;
+      // Eased in over the top quarter of the range, so Food 99 is nearly
+      // Food 100 rather than a jump (measured: the first cut doubled the
+      // forking the moment Food left 100).
+      eat = Math.min(1, sc * 4) / (passes * cell);     // per sim cell of length
+      const k = SIM_DT / (8 + 32 * sc);
+      for (let i = 0; i < F.length; i++) F[i] += (1 - F[i]) * k;
+    }
     const next = [];
     for (const t of this._tips) {
+      // A thread from before Mutation was raised has no genome: it joins in
+      // now, as a family keyed to its colony (the lineage stamp), so sliding
+      // Mutation up on a growing colony shows at once — without it only a
+      // NEW Plant ever had lineage (owner: "not sure how to see the
+      // difference between 0 and 100"). No Math.random: a hash of the stamp.
+      if (lin && !t.g) {
+        const p = Math.sin(t.stamp * 12.9898) * 43758.5453;
+        t.g = { hue: p - Math.floor(p), wig: 0, br: 0, wid: 0 };
+      }
+      const g = lin ? t.g : null;
+      // Wiggle ×0.44…2.3, branch ×0.35…2.8, width ×0.54…1.9.
+      const wander = g ? o.wander * Math.pow(2, 1.2 * g.wig) : o.wander;
+      const branch = g ? o.branch * Math.pow(2, 1.5 * g.br) : o.branch;
       if (this._stopped(t.stamp, o)) continue;
       const er = this._edge(t.x, t.y, o.edge);
       if (er < 0.02) continue;
+      let fi = 0, f = 1;
+      if (F) {
+        fi = Math.min(this._fh - 1, Math.floor(t.y / this._gh * this._fh)) * this._fw + Math.min(this._fw - 1, Math.floor(t.x / this._gw * this._fw));
+        f = F[fi];
+        if (t.sleep > 0) {
+          if (f > FOOD_WAKE) t.sleep = 0;
+          else { if ((t.sleep += SIM_DT) < DORMANT_MAX) next.push(t); continue; }
+        } else if (f < FOOD_SLEEP) { t.sleep = SIM_DT; next.push(t); continue; }
+      }
       // Turning rate drifts (a smoothed random walk) so a thread bends in
       // long arcs rather than jittering; it is damped back toward straight.
       t.w += (Math.random() - 0.5) * wander * 6 * SIM_DT;
@@ -325,7 +399,7 @@ export class GrowthCurves {
       // finding room. A longer look-ahead means earlier warning, so more tips
       // survive to branch: that — not closer packing — is what makes the
       // colony denser (measured; see growth.hyDensity).
-      const wd = this._width(t.gen), look = o.look + wd / 2;
+      const wd = g ? this._width(t.gen) * Math.pow(2, 0.9 * g.wid) : this._width(t.gen), look = o.look + wd / 2;
       // Own trail: the steps this tip needs to leave its look-ahead behind.
       t.selfSteps = Math.ceil((look + wd) / Math.max(step, 1e-3)) + 2;
       if (!this._clear(nx, ny, t.h, look, o, t)) {
@@ -338,15 +412,18 @@ export class GrowthCurves {
         if (nx < 0 || ny < 0 || nx >= this._gw || ny >= this._gh) continue;
       } else t.stuck = 0;
       this._mark(t.x, t.y, nx, ny, t.stamp, wd, t.id);
-      this._pushSeg(t.x, t.y, nx, ny, o.now, t.stamp, wd);
+      // The hue is drawn for any thread that HAS a genome, Mutation on or
+      // off, so a family keeps its colour when Mutation comes back.
+      this._pushSeg(t.x, t.y, nx, ny, o.now, t.stamp, wd, t.g ? 1 + t.g.hue : 0);
+      if (F) F[fi] = Math.max(0, f - eat * step);
       t.x = nx; t.y = ny;
       next.push(t);
       // A fork: a new tip off to one side, chance per cell of length.
-      if (next.length + this._tips.length < MAX_TIPS * 2 && Math.random() < branch * 0.02 * step * er) {
+      if (next.length + this._tips.length < MAX_TIPS * 2 && Math.random() < branch * (F ? 1 + sc * (2 * f - 1) : 1) * 0.02 * step * er) {   // Food: at full scarcity rich ground forks 2×, bare ground not at all
         const side = Math.random() < 0.5 ? -1 : 1;
         const h = t.h + side * (0.6 + 0.5 * Math.random());
         const off = 0.8 + wd / 2;   // start clear of the parent's edge
-        next.push({ x: nx + Math.cos(h) * off, y: ny + Math.sin(h) * off, h, w: -t.w, stamp: t.stamp, gen: t.gen + 1, stuck: 0, id: this._nextId++ });
+        next.push({ x: nx + Math.cos(h) * off, y: ny + Math.sin(h) * off, h, w: -t.w, stamp: t.stamp, gen: t.gen + 1, stuck: 0, id: this._nextId++, g: this._mutate(t.g) });
       }
     }
     this._tips = next.length > MAX_TIPS ? next.slice(0, MAX_TIPS) : next;
@@ -363,7 +440,7 @@ export class GrowthCurves {
         const l = (0.299 * buf[i * 4] + 0.587 * buf[i * 4 + 1] + 0.114 * buf[i * 4 + 2]) / 255 * got.tag.seedAmt;
         if (l > 0.3 && l - this._seedPrev[i] > 0.1 && Math.random() < 0.08) {
           const x = ((i % w) + Math.random()) / w * this._gw, y = (Math.floor(i / w) + Math.random()) / h * this._gh;
-          this._spawn(x, y, Math.random() * Math.PI * 2, this._now);
+          this._spawn(x, y, Math.random() * Math.PI * 2, this._now, this._founder());
         }
         this._seedPrev[i] = l;
       }
@@ -411,6 +488,7 @@ export class GrowthCurves {
       this._tips = [];
       this._occ.fill(0);
       this._occId.fill(0);
+      this._food.fill(1);
       this._needsClear = false;
       this._acc = 0;
     }
@@ -419,10 +497,11 @@ export class GrowthCurves {
       // Speed 16 (the Look) ≈ 24 cells/s: a spore reaches the frame in ~20 s.
       cellsPerSec: 1.5 * (o.speed ?? 16),
       wander: 0.4 + 2.6 * ((o.variation ?? 0) / 100),
-      branch: o.branch ?? 0.3, edge: o.edge ?? 0, fieldAmt: o.fieldAmt ?? 0,
+      branch: o.branch ?? 0.3, edge: o.edge ?? 0, fieldAmt: o.fieldAmt ?? 0, food: o.food ?? 1,
       look: 0.5 + 3.5 * (o.density ?? 0.31),   // cells past its own edge a tip watches (Density)
     };
     this._now = o.now;   // stamp for tips an async stroke read-back spawns
+    this._mut = o.mutation ?? 0;
     if (o.plant) this.plant(o.plant.x, o.plant.y, o.plant.r, o.now);
     this._sprout(o.seedTex, o.seedAmt ?? 0, o.copyMat);
     this._readField(o.fieldTex, o.fieldAmt ?? 0, o.copyMat);

@@ -7682,6 +7682,24 @@ export function registerCoreParameters(ps) {
     id: "growth.hyBranch", label: "Branching", group: "growth",
     type: PARAM_TYPE.CONTINUOUS, min: 0, max: 100, value: 30, step: 1,
   });
+  // Hyphae and Curves: Mutation — lineage. Each tip carries a tiny genome
+  // (hue, wiggle, branch; in Curves also width); a fork copies its parent's
+  // with a random step this size, so families diverge in colour and habit. 0 = no lineage: the engine runs
+  // exactly as before (existing Looks and states unchanged). Group 'growth',
+  // captured by Display States like Branching — a plain number, no index.
+  ps.register({
+    id: "growth.mutation", label: "Mutation", group: "growth",
+    type: PARAM_TYPE.CONTINUOUS, min: 0, max: 100, value: 0, step: 1,
+  });
+  // Curves: Food — an energy budget (GrowthCurves). 100 = unlimited: the
+  // engine exactly as before. Lower = scarcer ground: threads eat what they
+  // cross, rich ground forks more, bare ground puts tips to sleep until it
+  // recovers — growth comes in booms and crashes. Group 'growth', a plain
+  // number, captured by Display States.
+  ps.register({
+    id: "growth.food", label: "Food", group: "growth",
+    type: PARAM_TYPE.CONTINUOUS, min: 0, max: 100, value: 100, step: 1,
+  });
   // Curves: Density. Sets how far ahead a tip watches for other threads
   // (0.5–4 cells past its own edge). Named for what it DOES, not how: a
   // tip that sees a neighbour early has room to turn away and lives on to

@@ -15,6 +15,36 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   the site people came from: no cookies, no addresses, nothing about any one
   person. It doesn't count on localhost, so development and the preview build
   stay out of the numbers.
+- **Growth: Food (Curves) — an energy budget, a prototype.** The ground now
+  holds food. A growing thread eats what it crosses and the ground recovers
+  slowly; rich ground makes threads fork more, and on ground eaten bare a tip
+  goes dormant until it has recovered, then wakes with its neighbours. Food
+  (Advanced, Curves only) is how much there is: 100 = unlimited, the engine
+  exactly as before (verified bit for bit); lower = scarcer. Around 30–60
+  growth comes in a bigger boom and a crash; near 10 it is starved — sparse,
+  slow, and still growing long after an unlimited colony has stopped (measured:
+  tips alive at 60 s, 22 against 0). It shows best with a fade (Pen): faded
+  ground is recolonised in waves, about every 20 s at Food 30. The second idea
+  taken from the ALIEN artificial-life simulator, after Mutation.
+- **Growth: Mutation (Hyphae and Curves) — lineage, a prototype.** Each
+  growing thread now carries a tiny genome: a colour, a wiggle (how straight
+  or meandering it runs), a branch rate and — in Curves — a thickness. A
+  thread that keeps growing passes it on unchanged; a fork passes it on with a
+  small random change, so the colony splits into families that drift apart in
+  colour and habit: thick straight sparse ones beside fine wandering bushy
+  ones. Each Plant founds a new family; each tip a pen stroke sprouts founds
+  its own. Mutation (Advanced, Hyphae and Curves only) sets how big the change
+  at a fork is; at 0 lineage is off and both engines are exactly as before —
+  verified bit for bit against the previous build. With Mutation on, threads
+  are drawn in their family's colour (Hue spread and the age fade still apply
+  on top, and saturation is at least 60%); a family keeps its genome while
+  Mutation is at 0 and shows it again when it comes back. Raising Mutation on a
+  colony that is already growing works at once: its threads join in as one
+  family per colony and diversify from there. Curves is where it
+  reads best — free angles and tapering lines; Hyphae stays a one-pixel grid
+  of 45° steps by nature. The first cut had a curl gene (a steady turn), which
+  wound threads inward into spirals; wiggle replaced it. The idea comes from
+  the evolved creatures of the ALIEN artificial-life simulator.
 - **ImWeb Remote: Tilt.** The phone or iPad's motion sensors are now three
   controllers. In ImWeb, right-click a control → **Tilt X** (toward / away from
   you), **Tilt Y** (left / right) or **Compass** (turning on the spot); on the
