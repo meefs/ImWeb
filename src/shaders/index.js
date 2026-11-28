@@ -739,7 +739,8 @@ export const GROWTH_RD_INIT = /* glsl */ `
 // engine wrote before lineage. A continuing tip copies its parent's genome;
 // a FORK copies it with a small random step per gene. Curl is a steady turn
 // per cell, branch scales the fork chance, hue is only colour (the view).
-// At Mutation 0 nothing reads the genome and seeds write G = 0.
+// At Mutation 0 nothing reads the genome (it is only copied on) and seeds
+// write G = 0.
 export const GROWTH_HY_STEP = /* glsl */ `
 ${GROWTH_VAR_GLSL}
   uniform sampler2D uState;
@@ -845,7 +846,10 @@ ${GROWTH_VAR_GLSL}
           // 0.3 every thread lined up into parallel 45° bundles — circuit
           // traces, not hyphae (measured by eye on GPU renders).
           float nh  = (ahead ? h : ad) + uWander * (0.04 * sin(phi - h) + 0.6 * (hsh(px, 4.0) - 0.5));
-          float r   = 1.0;
+          // At Mutation 0 the genome is still handed on, untouched and unread,
+          // so a family survives Mutation being turned off and on again. A
+          // colony that never had lineage has r = 1.0 here, as before.
+          float r   = par.r;
           if (uMutation > 0.0) {
             // Curl gene: a steady turn, up to 0.08 rad a cell (a loop of
             // ~12 px radius at the extreme), inherited along the thread.
@@ -874,8 +878,11 @@ ${GROWTH_VAR_GLSL}
     if (uSeedAmt > 0.0 && c.r < 0.5) {
       float s  = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeed, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
       float sp = smoothstep(0.05, 0.3, clamp(dot(texture2D(uSeedPrev, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uSeedAmt, 0.0, 1.0));
-      // Lineage: each stroke tip founds a family of its own colour.
-      float r = uMutation > 0.0 ? packG(vec3(floor(hsh(px, 13.0) * 64.0), uFounder.yz)) : 1.0;
+      // Lineage: each stroke tip founds a family of its own — colour, curl
+      // and branch — not the spore's founder, which only a Plant re-rolls:
+      // pen-only play then curled every stroke the same way for good.
+      float r = uMutation > 0.0 ? packG(vec3(floor(hsh(px, 13.0) * 64.0),
+        floor((vec2(hsh(px, 14.0), hsh(px, 15.0)) - 0.5) * 62.0 * uMutation + 0.5))) : 1.0;
       if (s - sp > 0.1 && hsh(px, 5.0) < 0.004) o = vec4(r, hsh(px, 6.0), 0.0, uNow);
     }
     // A spore: eight tips on a small ring, pointing outward, never adjacent
