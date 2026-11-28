@@ -276,6 +276,101 @@ for (const [shaderName, matName] of [
   }
 }
 
+// ── 6. The per-pixel jitter cannot reach the iris SHAPE ─────────────────────
+//
+// Promoted from the 2026-08-30 LEARNED lesson. Large-radius bokeh stippled, so
+// the spiral is rotated per pixel by a hash. Written the obvious way, that
+// jitter also rotates the polygon clamp that makes the bladed iris: every pixel
+// gets a differently-turned pentagon, the union over the disc is a circle, and
+// Blades keeps its row, its value and its place in saved states while doing
+// nothing. Nothing looks broken; the control just has no effect.
+//
+// Measured, not read: the sample-placement lines of BOKEH_GATHER are lifted out
+// of the shader and EVALUATED over many jitter values, as the pixels of a disc
+// would see them. The union of the offsets must still be a 5-blade polygon
+// (corner/flat ratio 1/cos 36° ≈ 1.24; a circle is 1.0), and its corners must
+// turn with uIris and with nothing else.
+
+const loop = (() => {
+  const i = shaders.indexOf('for (int i = 0; i < BOKEH_SAMPLES; i++)');
+  return i < 0 ? null : shaders.slice(i, shaders.indexOf('vec2 off', i) + 200);
+})();
+const grab = (re) => { const m = loop && loop.match(re); return m ? m[1] : null; };
+const src = {
+  t:       grab(/float t\s*=\s*([^;]+);/),
+  r:       grab(/float r\s*=\s*([^;]+);/),
+  a:       grab(/float a\s*=\s*([^;]+);/),
+  seg:     grab(/float seg\s*=\s*([^;]+);/),
+  halfSeg: grab(/float halfSeg\s*=\s*([^;]+);/),
+  clamp:   grab(/r \*=\s*([^;]+);/),
+  off:     grab(/vec2 off\s*=\s*vec2\(cos\(a\),\s*sin\(a\)\)\s*\*\s*r\s*\*\s*texel;/) !== null ? 'ok' : null,
+};
+const nSamples = +(shaders.match(/#define BOKEH_SAMPLES (\d+)/) || [])[1];
+const golden   = +(shaders.match(/const float GOLDEN = ([\d.]+);/) || [])[1];
+const missingSrc = Object.entries(src).filter(([, v]) => v === null).map(([k]) => k);
+
+if (!loop || missingSrc.length || !nSamples || !golden) {
+  fail('could not lift the sample-placement lines out of BOKEH_GATHER ' +
+       `(missing: ${[...missingSrc, !nSamples && 'BOKEH_SAMPLES', !golden && 'GOLDEN'].filter(Boolean).join(', ')}) — ` +
+       'the blade-shape check cannot run, so update it to the new shape of the loop');
+} else {
+  // GLSL ES → JS for exactly the vocabulary these lines use.
+  const js = (e) => e.replace(/float\(BOKEH_SAMPLES\)/g, 'N').replace(/(\d)\.(?!\d)/g, '$1.0');
+  const fn = (e) => new Function('fi', 'N', 'GOLDEN', 'PI', 'jitter', 'uIris', 'uBlades',
+    't', 'r', 'a', 'seg', 'halfSeg', 'mod', 'cos', 'sin', 'sqrt',
+    `return (${js(e)});`);
+  const F = Object.fromEntries(Object.entries(src).filter(([k]) => k !== 'off').map(([k, v]) => [k, fn(v)]));
+  const mod = (x, y) => x - y * Math.floor(x / y);
+  const M = [mod, Math.cos, Math.sin, Math.sqrt];
+
+  // Union of every pixel's offsets → max radius per angular bin → the outline.
+  const outline = (uIris, blades = 5, jitters = 720, bins = 120) => {
+    const best = new Float64Array(bins);
+    for (let j = 0; j < jitters; j++) {
+      const jitter = (j + 0.37) / jitters * 2 * Math.PI;
+      for (let i = 0; i < nSamples; i++) {
+        const base = [i, nSamples, golden, Math.PI, jitter, uIris, blades];
+        const t = F.t(...base, 0, 0, 0, 0, 0, ...M);
+        let   r = F.r(...base, t, 0, 0, 0, 0, ...M);
+        const a = F.a(...base, t, r, 0, 0, 0, ...M);
+        const seg = F.seg(...base, t, r, a, 0, 0, ...M);
+        const halfSeg = F.halfSeg(...base, t, r, a, seg, 0, ...M);
+        r *= F.clamp(...base, t, r, a, seg, halfSeg, ...M);
+        const th = mod(a, 2 * Math.PI);
+        const b = Math.min(bins - 1, Math.floor(th / (2 * Math.PI) * bins));
+        if (r > best[b]) best[b] = r;
+      }
+    }
+    return best;
+  };
+  // Ratio of the polygon's corner radius to its flat radius, and the phase of
+  // its 5-fold harmonic — which is where the corners point.
+  const shape = (best, blades = 5) => {
+    let re = 0, im = 0;
+    best.forEach((v, b) => { const th = (b + 0.5) / best.length * 2 * Math.PI; re += v * Math.cos(blades * th); im += v * Math.sin(blades * th); });
+    return { ratio: Math.max(...best) / Math.min(...best), phase: Math.atan2(im, re) };
+  };
+
+  const s0 = shape(outline(0));
+  const turn = 0.4;                                   // radians of uIris
+  const s1 = shape(outline(turn));
+  const expected = mod(s0.phase + 5 * turn + Math.PI, 2 * Math.PI) - Math.PI;
+  const phaseErr = Math.abs(mod(s1.phase - expected + Math.PI, 2 * Math.PI) - Math.PI);
+
+  if (s0.ratio > 1.15) {
+    ok(`a 5-blade iris survives the per-pixel jitter (corner/flat ${s0.ratio.toFixed(3)}; a circle is 1.0)`);
+  } else {
+    fail(`the 5-blade iris averages into a circle across jittered pixels (corner/flat ${s0.ratio.toFixed(3)}) — ` +
+         'the jitter reaches the polygon clamp, so Blades reads as set and does nothing');
+  }
+  if (phaseErr < 0.25) {
+    ok('the iris corners turn with uIris, so its orientation is its own control');
+  } else {
+    fail(`turning uIris by ${turn} rad moved the corners wrongly (phase off by ${phaseErr.toFixed(2)} rad) — ` +
+         'the polygon is not evaluated in the frame uIris defines');
+  }
+}
+
 if (failed) {
   console.error('\nFAIL — a Bokeh numeric contract is broken.\n');
   process.exit(1);
