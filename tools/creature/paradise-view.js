@@ -60,8 +60,10 @@ const SURFACE = `
     float shade = 0.65 + 0.35 * smoothstep(0.0, 0.8, f.y);       // a scale darkens toward its covered base
     if (vCustom.w > 0.9 && tipD > 0.5) discard;                  // the lower edge ends in scale tips
     if (uColour > 0.5) {
-      float hue = 0.1 + 0.85 * (1.0 - pnv) + 0.3 * (1.0 - pnh) + 0.1 * (hs - 0.5) + 0.06 * f.y;
-      float glint = 0.2 + 1.7 * pow(pnh, 14.0) * (0.6 + 0.8 * hs) + 0.3 * (1.0 - pnv);
+      // Face on, bronze-gold to yellow-green, each scale a little off its neighbours; only at a
+      // slant does it run to blue and violet. (The whole ramp across one view read as a rainbow.)
+      float hue = 0.18 + 0.55 * pow(1.0 - pnv, 1.5) + 0.12 * (1.0 - pnh) + 0.22 * (hs - 0.5) + 0.05 * f.y;
+      float glint = 0.1 + 1.9 * pow(pnh, 16.0) * (0.5 + 1.0 * hs) + 0.25 * pow(1.0 - pnv, 2.0);
       vec3 c = paroRamp(hue) * shade * (1.0 - 0.85 * gap);
       diffuseColor.rgb = c * 0.15;
       totalEmissiveRadiance += c * glint * 0.55 * uFlash;
@@ -84,7 +86,7 @@ export const VIEW = {
   floor: { color: 0x4b3b2b },
   // Velvet black: rough, no clearcoat, a blue-violet sheen at the grazing edge (the plumage absorbs
   // nearly all light; what reads is the rim and the structural colours).
-  soft: { limb: 0xffffff, body: 0x111111, bodyClear: false, roughness: 0.72, clearcoat: 0, clearcoatRoughness: 0.5,
+  soft: { limb: 0xffffff, body: 0x111111, bodyClear: false, roughness: 0.92, clearcoat: 0, clearcoatRoughness: 0.5,
     limbProps: { sheen: 1, sheenColor: 0x131430, sheenRoughness: 0.5 } },
   skinFx: { mottle: 0, bump: 0.1, glsl: { uniforms: { uFlash: 1 }, head: HEAD, surface: SURFACE } },
 
@@ -125,38 +127,49 @@ export const VIEW = {
     const trunk = chains[0], neck = chains[1], head = chains[2], tail = chains[13];
     const wings = [chains[14], chains[15]], wires = chains.slice(16, 22), ribs = chains.slice(22, 22 + SH.NRIB);
 
-    // ---- Body: an egg round the trunk axis, rump to the base of the neck. Trunk frame: +x the
-    // back, −x the breast, +z the right. Its top blends onto the neck's first bones, so the neck
-    // tube grows out of it without a crease.
-    const tA = axes(trunk.q);
-    const rLat = s => s < 0.35 ? 0.165 * Math.sqrt(Math.max(0, 1 - ((0.35 - s) / 0.62) ** 2)) : 0.165 - 0.06 * ssv(0.35, 0.78, s);
+    // ---- Body and neck: ONE velvet sheet from the rump up the neck and into the head. Trunk
+    // frame: +x the back, −x the breast, +z the right. Above the trunk it follows the neck's axis,
+    // narrowing to the head and closing inside the skull. (The neck was the engine's own tube: a
+    // different material, a rim where the body ended, the head a ball set on top — owner, 2026-11-29.)
+    const tA = axes(trunk.q), nA = axes(neck.q), NE = SH.TR + SH.NK;
+    const rLat = s => s < 0.35 ? 0.165 * Math.sqrt(Math.max(0, 1 - ((0.35 - s) / 0.62) ** 2))
+      : s < 0.78 ? 0.165 - 0.03 * ssv(0.35, 0.78, s)
+      : 0.135 - 0.03 * ssv(0.78, NE - 0.06, s) - 0.045 * ssv(NE - 0.06, NE + 0.05, s);   // into the skull
     const rDor = s => 0.92 * rLat(s);
     const rVen = s => 1.06 * rLat(s) + 0.02 * Math.exp(-(((s - 0.45) / 0.15) ** 2));   // the breast
     const bodyW = s => {
       const a = boneAt(trunk, cl(s, 0, trunk.length - 1e-4));
       if (s < 0.58) return [[a.i, a.b1, 0, 0], [1 - a.w1, a.w1, 0, 0]];
       const b = boneAt(neck, cl(s - SH.TR, 0, neck.length - 1e-4)), w = ssv(0.6, 0.8, s);
+      if (s > NE - 0.05) {   // the top rides the head, so the throat turns with it
+        const hw = ssv(NE - 0.05, NE + 0.02, s);
+        return [[b.i, b.b1, head.boneBase, 0], [(1 - hw) * (1 - b.w1), (1 - hw) * b.w1, hw, 0]];
+      }
       return [[a.i, a.b1, b.i, b.b1], [(1 - w) * (1 - a.w1), (1 - w) * a.w1, w * (1 - b.w1), w * b.w1]];
     };
-    const S0 = -0.27, S1 = 0.82, ax = V();
-    sheet(52, 36, (m, q) => {
-      const u = m / 52, s = S0 + (S1 - S0) * (u < 0.15 ? 0.15 * Math.sin(Math.PI / 2 * u / 0.15) : u);   // rounder rump
+    const S0 = -0.27, S1 = NE + 0.05, ax = V(), ex = V(), ez = V();
+    sheet(64, 36, (m, q) => {
+      const u = m / 64, s = S0 + (S1 - S0) * (u < 0.12 ? 0.12 * Math.sin(Math.PI / 2 * u / 0.12) : u);   // rounder rump
       const th = TAUv * q / 36, cs = Math.cos(th), sn = Math.sin(th), rd = cs >= 0 ? rDor(s) : rVen(s);
-      axisAt(trunk, s, ax);
-      const p = ax.clone().addScaledVector(tA.x, rd * cs).addScaledVector(tA.z, rLat(s) * sn);
+      if (s <= SH.TR) axisAt(trunk, s, ax); else axisAt(neck, s - SH.TR, ax);
+      const nw = ssv(SH.TR - 0.05, SH.TR + 0.1, s);
+      ex.copy(tA.x).lerp(nA.x, nw).normalize(); ez.copy(tA.z).lerp(nA.z, nw).normalize();
+      const p = ax.clone().addScaledVector(ex, rd * cs).addScaledVector(ez, rLat(s) * sn);
       return { p, c: BLACK, k: [0, 0, 0, 0], w: bodyW(s) };
     }, true);
 
-    // ---- Breast shield: a crescent bib from the upper breast onto the neck, just proud of the
-    // body, bulging a little. aCustom: (1, arc across, s along the body, 0 top → 1 bottom edge).
-    const THM = 1.45;
+    // ---- Breast shield: a broad plate on the front of the breast, from under the throat down over
+    // the chest, its lower edge dipping in the middle; just proud of the body, bulging a little.
+    // On the front only: wrapped round the sides (it was, to ±83°) it read as a collar on a tube.
+    // aCustom: (1, arc across, s along the body, 0 top → 1 bottom edge).
+    const THM = 1.1;
     const neckR = s => SH.neck.r0 + (SH.neck.r1 - SH.neck.r0) * cl((s - SH.TR) / SH.NK, 0, 1);
     sheet(24, 40, (m, q) => {
       const tn = -1 + 2 * q / 40, th = tn * THM, v = m / 24;
-      const mid = 0.77 + 0.05 * tn * tn, half = 0.09 * (1 - 0.55 * tn * tn) + 0.008;   // a necklace: low in the middle
-      const hi = mid + half, lo = mid - half, s = hi + (lo - hi) * v;
+      const hi = 0.86 - 0.05 * tn * tn, lo = 0.58 + 0.2 * Math.pow(Math.abs(tn), 1.6);   // deepest in the middle
+      const s = hi + (lo - hi) * v;
       const rv = Math.max(rVen(s), s > SH.TR ? neckR(s) : 0), rl = Math.max(rLat(s), s > SH.TR ? neckR(s) : 0);
-      const bul = 0.012 + 0.012 * (1 - tn * tn) * Math.sin(Math.PI * v);
+      const bul = 0.01 + 0.016 * (1 - tn * tn) * Math.sin(Math.PI * v);
       axisAt(trunk, s, ax);
       const p = ax.clone().addScaledVector(tA.x, -(rv + bul) * Math.cos(th)).addScaledVector(tA.z, (rl + bul) * Math.sin(th));
       return { p, c: WHITE, k: [1, th * 0.13, s, v], w: bodyW(s) };
@@ -176,9 +189,9 @@ export const VIEW = {
     }, true);
     // forehead tuft: a white crescent over the bill base, just proud of the skull
     sheet(6, 20, (m, q) => {
-      const ph = -0.9 + 1.8 * q / 20, half = 0.09 * Math.sqrt(Math.max(0, 1 - (ph / 0.9) ** 2)) + 0.008;
-      const th = 0.42 + half * (2 * m / 6 - 1);
-      return { p: skull(th, ph, 1.03), c: WHITE, k: [4, 0, 0, 0], w: rigid(hb) };
+      const ph = -0.55 + 1.1 * q / 20, half = 0.07 * Math.sqrt(Math.max(0, 1 - (ph / 0.55) ** 2)) + 0.006;
+      const th = 0.4 + half * (2 * m / 6 - 1);
+      return { p: skull(th, ph, 1.03 + 0.03 * Math.sin(Math.PI * m / 6)), c: WHITE, k: [4, 0, 0, 0], w: rigid(hb) };
     }, false);
     // eyes: sapphire-blue irises round a black pupil, on the head bone (own glossy materials)
     const bone0 = head.bones[0];

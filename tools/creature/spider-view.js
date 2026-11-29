@@ -142,7 +142,7 @@ if (uColour > 0.5) {
 }`;
 
 export const VIEW = {
-  camera: { pos: [3.0, 1.45, 3.3], target: [-0.75, 0.6, 0] },
+  camera: { pos: [3.0, 1.45, 3.3], target: [-0.75, 0.6, 0], room: 1.8 },   // room: ImWeb shows 1.8× more round it, so Jump and Retreat stay in the picture (CreatureObject.js)
   floor: { color: 0x5a4c3e },
   // The coat (engine shell fur): where and how long is per vertex (legs, palps: CHAINS `fur` in
   // spider-def.js; body: aFur here). 3 shells: every shell draws the furry skin again (5 cost 9 ms more, 2560×1600 Intel; 3 look the same

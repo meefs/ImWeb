@@ -17,6 +17,14 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   costs about what the centipede does, and the spider was brought down to that
   with lighter fur (three layers instead of five — the same look but for a
   speckle in the hair).
+- **Creatures, closer to life.** The jellyfish's long hairs now move like
+  something in water: below the flare at the bell each hair curves back down
+  instead of standing out straight, and each part of it turns later than the
+  part above, so the tips trail (the bundle used to open and close like a
+  cone of rods). The Parotia's breast shield is a plate on the front of the
+  breast, bronze-green turning blue at a slant, instead of a rainbow collar;
+  its black is matte velvet, the neck no longer a tube, the legs dark. The
+  peacock spider now stands further back, so its jumps stay in the picture.
 - **Controller: Growth activity.** How much of a Growth colony is growing
   right now drives any other control: right-click a control → **Growth
   activity** (badge GRW). Near 1 in a boom, near 0 in a crash, eased over a
