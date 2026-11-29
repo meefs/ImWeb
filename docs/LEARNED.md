@@ -31,7 +31,14 @@ week after a hook had already mechanised it.
                matches the mechanism.
 - `[hook]`     enforced by a hook in .claude/hooks/
 - `[skill]`    encoded as a step in a skill under .claude/skills/
-- `[advisory]` carried in prose only — still live risk
+- `[advisory]` carried in prose only — still live risk. Fails
+               `audit-learned-advisory-age` on its 90th day, which blocks
+               every push; the audit and the SessionStart hook list what falls
+               due inside 14 days. An entry re-dated with its reason written
+               in — `RE-DATED <its own date> as a conscious deferral — <why>` —
+               runs on a 180-day clock instead (added 2026-11-29), so an
+               argued deferral is reviewed twice a year, not re-dated four
+               times.
 
 ---
 

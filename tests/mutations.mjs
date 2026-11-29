@@ -274,6 +274,36 @@ export const MUTATIONS = [
       return /^- 2020-01-01 \[advisory\]:/m.test(out);
     },
   },
+  {
+    name: 'advisory: an old deferral sentence stretches a lesson nobody re-read',
+    audit: 'audit-learned-advisory-age.mjs',
+    file: 'docs/LEARNED.md',
+    why: 'the 180-day clock is for a deferral argued on THAT date; if any "conscious deferral" sentence earned it, a lesson re-dated once would carry the longer clock forever and the half-yearly review would never happen',
+    // Moves a written deferral's entry date 120 days back and leaves its
+    // "RE-DATED <old date>" text alone — past 90, inside 180. Computed from
+    // today so it stays in that band whenever it runs.
+    apply(src) {
+      const d = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+      return src.replace(/^- (\d{4}-\d{2}-\d{2}) (\[advisory\]: .*RE-DATED(?: AGAIN)? \1[^.]{0,80}?conscious deferral)/m, `- ${d} $2`);
+    },
+    expect(out, src) {
+      return out !== src && /^- \d{4}-\d{2}-\d{2} \[advisory\]: /m.test(out);
+    },
+  },
+  {
+    name: 'advisory: a written deferral past its 180 days',
+    audit: 'audit-learned-advisory-age.mjs',
+    file: 'docs/LEARNED.md',
+    why: 'a deferral is a decision with a review date, not an exemption — past 180 days it must go red like any other entry',
+    // Re-dates the entry AND its marker consistently, so it is a valid deferral
+    // that is simply too old.
+    apply(src) {
+      return src.replace(/^- (\d{4}-\d{2}-\d{2}) (\[advisory\]: .*?RE-DATED(?: AGAIN)? )\1/m, '- 2020-01-01 $22020-01-01');
+    },
+    expect(out) {
+      return /^- 2020-01-01 \[advisory\]: .*RE-DATED(?: AGAIN)? 2020-01-01/m.test(out);
+    },
+  },
 
   // ═════════════════════════════════════════════════════════════════════════
   // Structural edits a running zone cannot honour (§4.3 / §4.4)

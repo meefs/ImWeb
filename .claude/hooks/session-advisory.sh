@@ -70,8 +70,23 @@ LINES=$(printf '%s\n' "$ENTRIES" | awk -v BUDGET=8000 -v CAP=240 -v NAMES=3 -v N
   END { if (skipped) print "- (+" skipped " more past the output budget — pull the full list below)" }
 ')
 
+# DUE SOON, FIRST. The age audit fails an entry on its day 90 (180 for a written
+# deferral) and that red blocks every push on every branch. Lessons are written
+# in bursts, so they fall due in bursts; the audit's --due mode lists the ones
+# inside its warning window so the work can be planned, not met as a red suite.
+# The audit owns the dates and the window — this only prints what it says, so
+# the two cannot disagree. Any failure here prints nothing, never blocks.
+DUE=$(node "$ROOT/tests/audit-learned-advisory-age.mjs" --due 2>/dev/null) || DUE=""
+DUE_BLOCK=""
+if [ -n "$DUE" ]; then
+  DUE_BLOCK="DUE SOON — these fail the age audit (and so block every push) on the date shown. Promote each ([audit]/[skill]/[tool]/[hook]) or re-date it as a written deferral; tell the owner if nobody is on it:
+$DUE
+
+"
+fi
+
 cat <<EOF
-LEARNED.md carries $COUNT unpromoted [advisory] lesson(s) — prose only, still live risk. Headlines only; before working in an area one of these names, pull its full entry (grep -F a phrase from the headline in docs/LEARNED.md). Apply them where they bite; promote them when you can:
+${DUE_BLOCK}LEARNED.md carries $COUNT unpromoted [advisory] lesson(s) — prose only, still live risk. Headlines only; before working in an area one of these names, pull its full entry (grep -F a phrase from the headline in docs/LEARNED.md). Apply them where they bite; promote them when you can:
 
 $LINES
 
