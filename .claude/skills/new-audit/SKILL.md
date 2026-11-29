@@ -111,6 +111,18 @@ a render-loop expression, a serializer that needs a WebGL context to construct.
   kind that catches the thing prospectively.
 - **Assert a relationship with a direction, and check the margin isn't
   marginal.** A threshold a dead knob would nearly pass is not a test.
+- **Pin a call's POSITION, not its arity: open-ended at the end, strict in the
+  middle.** `refineShader\(p,\s*baseCode,\s*pc,\s*pe` says "the editor's source
+  is the second argument" and survives every trailing parameter;
+  `…pc, pe\)` also claims nothing will ever be added, and goes red against
+  correct code the day vision or streaming adds one. That happened three times
+  in one session, and each time the "fix" was loosening the assertion — the
+  reflex that teaches people to edit audits. Close the paren only when the
+  closing IS the invariant (a fixed definition, `Math.pow(a, b)`); for a call
+  site that may grow, stop after the last argument you care about
+  (LEARNED 2026-09-13). Not mechanised on purpose: measured 2026-11-29, 49
+  closed multi-argument patterns exist in the audits and nearly all are of the
+  legitimate kind.
 
 ## Wire it up
 
