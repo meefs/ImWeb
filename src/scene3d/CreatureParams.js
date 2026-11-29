@@ -32,10 +32,15 @@ import { initCreatureCustom, customMovesFor, onCreatureCustomChange } from './Cr
  *
  * `key` names the files; `label` is the definition's NAME.
  *
- * Not here yet: the jellyfish and the peacock spider. They cost 9 and 15 ms a
- * frame on the owner's machine against 1–2 for these seven, and the 3D scene
- * can be drawn twice a frame (3D Scene and 3D Depth). They join — appended —
- * when they have lighter versions.
+ * The jellyfish and the peacock spider joined last (2026-11-29). They were
+ * held back as too costly (9 and 15 ms a frame, measured 2026-11-23, when the
+ * 3D scene can be drawn twice a frame for 3D Scene and 3D Depth). Measured
+ * again on the GPU, creature alone, 2560×1600 on the slow Intel test GPU:
+ * octopus 8.9 ms, Pods 13.2, cobra 19.1, centipede 21.4, jellyfish 22.7, spider
+ * 30.9 — so the jellyfish was already in the centipede's range, and the spider
+ * came down to 21.5 with three fur shells instead of five (the look unchanged
+ * but for a speckle in the fur; front-face-only limbs would have saved more but
+ * cut away the fan, whose flaps are on the limb mesh).
  *
  * Pods (a string of eyed, hairy balls; its hair is a live simulation in
  * pods-view.js) is the heaviest one in: about 4 ms a frame, after a lighter
@@ -56,6 +61,10 @@ export const CREATURE_KINDS = [
   { key: 'featherstar', label: 'Feather star', moves: ['Perch', 'Feed', 'Bowl', 'Swim', 'Parachute', 'Escape', 'Settle', 'Regrip', 'Cling', 'Curl',
     'Unfurl', 'Crawl'] },
   { key: 'pods', label: 'Pods', moves: ['Eight', 'Ring', 'Stretch', 'Flower', 'Knot', 'Travel', 'Tumble', 'Full'] },
+  { key: 'jelly', label: 'Jellyfish', moves: ['Sleep', 'Drift', 'Sink', 'Glide', 'Swim', 'Sprint', 'Turn', 'Hunt', 'Fish', 'Shiver',
+    'Flinch', 'Recoil', 'Spiral', 'Bloom', 'Fountain'] },
+  { key: 'spider', label: 'Peacock spider', moves: ['Still', 'Groom', 'Peer', 'Walk', 'Jump', 'Stalk', 'Pounce', 'Freeze', 'Threat', 'Retreat',
+    'Semaphore', 'Raise fan', 'Flick', 'Fan wag', 'Shuffle', 'Rock', 'Bounce', 'Rumble', 'Dance'] },
 ];
 
 /** creature.advance, as the engine names them (tools/creature/engine.js step). */

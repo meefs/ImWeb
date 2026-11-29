@@ -287,7 +287,10 @@ export class CreatureObject {
     // fills the 3D camera's picture top to bottom at ITS defaults, so the
     // creature is as big in the frame as it was approved. The defaults, not
     // the live values: Distance and FOV must go on working.
-    const stageR = d * Math.tan(VIEW_FOV * Math.PI / 360);
+    // room: how much more than the page's picture ImWeb shows round the animal. The page frames some
+    // close for working on them; in ImWeb, at the default camera, the spider then filled the
+    // picture edge to edge and walked out of it (owner, 2026-11-29: "too close to the camera").
+    const stageR = d * Math.tan(VIEW_FOV * Math.PI / 360) * (view.camera.room ?? 1);
     const camD = ps?.get('scene3d.cam.dist')?.defaultValue ?? 5, camF = ps?.get('scene3d.cam.fov')?.defaultValue ?? 60;
     const fit = camD * Math.tan(camF * Math.PI / 360) / stageR;
     home.rotation.set(0, -az, 0);

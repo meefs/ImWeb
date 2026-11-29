@@ -942,8 +942,9 @@ all assemble again when **Shatter** returns to 0. Panel: **3D Scene** workspace
 #### Parameters — Creature
 
 A moving animal in the 3D scene: an Octopus, a Centipede, a Cobra, a
-Cuttlefish, a Manta ray, a Parotia (bird of paradise), a Feather star or Pods
-(a string of swelling, many-eyed balls whose hair is simulated live). Each
+Cuttlefish, a Manta ray, a Parotia (bird of paradise), a Feather star, Pods
+(a string of swelling, many-eyed balls whose hair is simulated live), a
+Jellyfish or a Peacock spider (which raises its patterned fan to dance). Each
 has its own skeleton and its own list of movements. Every movement loops
 without a seam, and the animal glides from one movement into the next over one
 loop, so the whole list plays as one continuous piece. Panel: **3D Scene**

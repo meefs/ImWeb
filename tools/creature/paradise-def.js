@@ -36,15 +36,16 @@ const RIB_S = 0.68, RIB_R = 0.1;   // where they root (just under the shield): a
 const WIRE = 0.34;
 // Shared with paradise-view.js: the view hangs feathers on these chains and needs their sizes.
 export const SHAPE = { TR, NK, HD, NRIB, RIB, RIB_S, WIRE, TAIL: 0.5, WING: 0.46, TOE,
-  neck: { r0: 0.12, r1: 0.095 } };
+  neck: { r0: 0.135, r1: 0.105 } };   // thick: a bird's neck is feathered as wide as its head (thinner read as a ball on a stick)
 export const BODY = { length: TR };
 
-const BLACK = 0x0d0c10, GREY = 0x55535c;
+const BLACK = 0x0d0c10, GREY = 0x34323a;   // legs dark grey (lighter read as bare stilts)
 export const CHAINS = [
   // 0 trunk: the body sheet is the view's (tube: false)
   { group: 'body', count: 1, bones: 2, length: TR, r0: 0.15, r1: 0.15, rs: 8, decay: 1, tube: false, stiff: 4 },
   // 1 neck, from the top of the trunk
-  { group: 'neck', count: 1, bones: 3, length: NK, r0: SHAPE.neck.r0, r1: SHAPE.neck.r1, rs: 18, rings: 14, decay: 1, stiff: 4,
+  // (no tube: the view's body sheet runs on up the neck into the head, one velvet skin)
+  { group: 'neck', count: 1, bones: 3, length: NK, r0: SHAPE.neck.r0, r1: SHAPE.neck.r1, rs: 18, rings: 14, decay: 1, stiff: 4, tube: false,
     tint: BLACK, on: { chain: 0, bone: () => 2 } },
   // 2 head: one bone, the skull, bill and eyes are the view's
   { group: 'head', count: 1, bones: 1, length: HD, r0: 0.05, r1: 0.05, rs: 8, decay: 1, tube: false, stiff: 6,

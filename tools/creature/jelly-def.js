@@ -81,9 +81,9 @@ export const CHAINS = [
   { group: 'rib', count: NR, bones: RB, length: RL, r0: 0.02, r1: 0.02, rs: 4, decay: 1, tube: false, stiff: 0.45, damp: 0.4 },
   // Hairs: bones only (tube: false). views.js draws five curled strands on each chain.
   ...HAIRS.map((h, r) => h.length && { group: 'hair', count: h.length, bones: HB, length: HL, r0: 0.0035, r1: 0.0015, rs: 3,
-    decay: 0.97, stiff: 0.26, damp: 1, tube: false, on: { chain: r, bone: j => h[j].bone } }).filter(Boolean),   // heavy: water
+    decay: 0.97, stiff: 0.26, damp: 1, water: true, tube: false, on: { chain: r, bone: j => h[j].bone } }).filter(Boolean),   // heavy: water; water: each joint turns late, so the hair curves and trails (engine.js)
   // Oral arms: a soft core tube each; views.js wraps a ruffled ribbon round it.
-  { group: 'oral', count: ORAL, bones: OB, length: 1.5, r0: 0.035, r1: 0.01, rs: 6, decay: 0.97, stiff: 0.22, damp: 1,
+  { group: 'oral', count: ORAL, bones: OB, length: 1.5, r0: 0.035, r1: 0.01, rs: 6, decay: 0.97, stiff: 0.22, damp: 1, water: true,
     tint: 0xf6b07e, tipTint: 0xfbdcc4, alpha: 0.7 },
 ];
 
@@ -123,6 +123,8 @@ export const DEFAULT = {
   twirl: 0.6,   // the hairs' curls (built into their strands, views.js) roll along them: twist per joint
   vary: 0.55,   // each hair its own fixed S-curve (0 = combed straight)
   wander: 0.7,  // slow irregular drifting of every hair (loop-safe: integer harmonics, random phases)
+  plumb: 0.3,   // water holds the hair: below the root, each joint gives back this share of the flare it
+                // was handed, so the top flares and the rest curves down and hangs (0 = a straight rod)
   oralA: 0.42,  // oral-arm sway: heavy cloth billowing, swirling, pushed back by each stroke
   oralS: 0.2,   // oral arms angle outward
   oralL: 1,     // oral-arm length
@@ -137,7 +139,7 @@ export const SEGMENTS = [
   { name: 'Drift',    group: 'resting',        desc: 'slow shallow beats, the hairs sway and billow',
     s: { pa: 0.07, travel: 0.04, rise: 0.15, wa: 0.08, sway: 0.4, billow: 0.25, oralA: 0.15 } },
   { name: 'Sink',     group: 'resting',        desc: 'stops rowing, bell flattens, hairs float up and out',
-    s: { pa: 0.02, ph: 1, rise: -0.3, open: 1.12, spread: 0.45, curl: -0.25, billow: 0.35, wa: 0.06, k: 0.15, oralS: 0.42 } },
+    s: { pa: 0.02, ph: 1, rise: -0.3, open: 1.12, spread: 0.45, curl: -0.25, billow: 0.35, wa: 0.06, k: 0.15, oralS: 0.42, plumb: 0.1 } },
   { name: 'Glide',    group: 'getting around', desc: 'one hard stroke up, then a long coast',
     s: { pa: 0.2, tc: 0.25, travel: 0.22, rise: 0.25, spread: 0.02, billow: 0.1, k: 0.5, drag: 0.6 } },
   { name: 'Swim',     group: 'getting around', desc: 'steady rowing upward, the hairs stream behind',
@@ -159,9 +161,9 @@ export const SEGMENTS = [
   { name: 'Spiral',   group: 'display',        desc: 'each beat runs round the rim: rotary rowing',
     s: { pa: 0.12, prot: 2, pace: 1.4, rot: 1, side: 1, wa: 0.26, k: 0.4, spread: 0.25 } },
   { name: 'Bloom',    group: 'display',        desc: 'bell opens wide, hairs fan outward',
-    s: { pa: 0.08, open: 1.35, spread: 0.5, billow: 0.4, sway: 0.1, oralS: 0.42 } },
+    s: { pa: 0.08, open: 1.35, spread: 0.5, billow: 0.4, sway: 0.1, oralS: 0.42, plumb: 0.08 } },
   { name: 'Fountain', group: 'display',        desc: 'hairs arc up and over in alternating waves',
-    s: { pa: 0.12, open: 1.2, curl: -0.45, wa: 0.25, k: 0.35, alt: 1, spread: 0.8, oralA: 0.4 } },
+    s: { pa: 0.12, open: 1.2, curl: -0.45, wa: 0.25, k: 0.35, alt: 1, spread: 0.8, oralA: 0.4, plumb: 0 } },
 ];
 
 const CUR_DIR = 0.5;                     // the current's heading in the x–z plane (radians from +x)
@@ -308,6 +310,10 @@ export function pose(S, phase, P) {
       // The wave w = wh·phase − k·i − off, stepped joint to joint by rotating (sin w, cos w) by −k.
       let sw = Math.sin(S.wh * phase - off), cw = Math.cos(S.wh * phase - off);
       const L = h.lie, D = h.dr;
+      // The flare this hair has been handed so far (its direction off the hang, not counting the
+      // waves, the curl or the trailing, which are the water's own doing): each joint gives back a
+      // share of it, so a flared hair curves down again instead of standing out like a rod.
+      let fz = 0, fx = 0;
       for (let i = 0; i < HB; i++) {
         const u = (i + 0.5) / HB, d = 6 * i;
         const A = S.wa * 0.2 * (0.3 + u) * (1 + 2.5 * SLK[i]) * (1 - 0.25 * PSH[i]);   // slack buckles, taut combs
@@ -315,14 +321,19 @@ export function pose(S, phase, P) {
         // small per joint: they add up over the length. The drift grows toward the free end.
         const dw = drift * (0.4 + 1.2 * u);
         // Slack lifts the upper hair outward more than the tip, which the water holds back.
-        let oz = -S.curl * 0.09 + S.billow * (0.1 * SLK[i] * (1 - 0.6 * u) - 0.05 * PSH[i]) + A * sw + lie * L[2 * i]
+        let flz = S.billow * (0.1 * SLK[i] * (1 - 0.6 * u) - 0.05 * PSH[i]) + lie * L[2 * i]
           + dw * (s1 * D[d] + c1 * D[d + 1] + 0.5 * (s2 * D[d + 2] + c2 * D[d + 3]));
-        let ox = S.side * A * (sw * C13 + cw * S13) + lie * L[2 * i + 1] + dw * (s1 * D[d + 4] + c1 * D[d + 5])
+        let flx = lie * L[2 * i + 1] + dw * (s1 * D[d + 4] + c1 * D[d + 5])
           - (i > 2 ? 0.05 * h.x : 0);                                          // the bunch fans out below
+        if (i === 0) { flz += S.spread * (1 + 0.3 * h.sc); flx += 0.15 * h.x; }   // gathered at the root
+        else { flz -= S.plumb * fz; flx -= S.plumb * fx; }
+        fz += flz; fx += flx;
+        let oz = -S.curl * 0.09 + A * sw + flz;
+        let ox = S.side * A * (sw * C13 + cw * S13) + flx;
         // Trailing, turned from the water's x/z into this hair's outward/across directions.
         const dx = TRX[i] - (i ? TRX[i - 1] : 0), dz = TRZ[i] - (i ? TRZ[i - 1] : 0);
         oz += dx * h.cp + dz * h.sp; ox -= -dx * h.sp + dz * h.cp;
-        if (i === 0) { oz += -hang + S.spread * (1 + 0.3 * h.sc); ox += 0.15 * h.x; }   // gathered at the root
+        if (i === 0) oz += -hang;
         // Below the root the water holds the hair: joints 1–2 bend back by what the root swung, so
         // only its top rows with the rim (the springs let the swing run a little way down). Without
         // this, a quick stroke flapped the whole long hair open like a rod.

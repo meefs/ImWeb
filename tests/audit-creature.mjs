@@ -150,9 +150,10 @@ check('keys are unique', new Set(CREATURE_KINDS.map(k => k.key)).size === CREATU
 // now recall something else and need a migration first.
 console.log('2. Animals and movements only grow at the end');
 const digest = a => createHash('sha1').update(a.join('|')).digest('hex').slice(0, 10);
-const FROZEN_KINDS = ['octopus', 'centipede', 'snake', 'cuttlefish', 'manta', 'paradise', 'featherstar'];
+const FROZEN_KINDS = ['octopus', 'centipede', 'snake', 'cuttlefish', 'manta', 'paradise', 'featherstar', 'pods', 'jelly', 'spider'];
 const FROZEN_MOVES = { octopus: [21, '29b6d36131'], centipede: [20, '4eee3b7df4'], snake: [15, 'cf43c3db33'], cuttlefish: [26, '96374a4988'],
-  manta: [8, '07135ced30'], paradise: [14, 'f30c4cae0e'], featherstar: [12, '993feb9c6d'] };
+  manta: [8, '07135ced30'], paradise: [14, 'f30c4cae0e'], featherstar: [12, '993feb9c6d'],
+  pods: [8, 'a5ce3a7fd9'], jelly: [15, 'fc2fd2094f'], spider: [19, '98a93a7da1'] };
 check('the first animals are the frozen ones, in order', CREATURE_KINDS.slice(0, FROZEN_KINDS.length).map(k => k.key).join() === FROZEN_KINDS.join(),
   `now: ${CREATURE_KINDS.map(k => k.key).join()}`);
 for (const K of CREATURE_KINDS) {

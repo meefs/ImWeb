@@ -199,7 +199,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // Debug handle. hook = (P, phase) => …: change the pose from the console before it is applied.
-window.__creature = { name: which, jump: creature.jump, limbs, cam, orbit, engine: creature, bones: bones.length, tris: TRIS,
+window.__creature = { name: which, jump: creature.jump, limbs, cam, orbit, engine: creature, ren, scene, bones: bones.length, tris: TRIS,
   get seg() { return creature.seg; }, get state() { return creature.state; },
   get hook() { return creature.hook; }, set hook(f) { creature.hook = f; } };
 </script>

@@ -311,7 +311,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
       cb.push(b); bones.push(b);
     }
     const cum = [0]; L.forEach(l => cum.push(cum[cum.length - 1] + l));
-    const ch = { root: cb[0], bones: cb, L, cum, boneBase, p: P0, q: Q0, length: cum[nb], parented: !!parent, stiff: cd.stiff ?? 1, damp: cd.damp ?? 0.55, dampT: cd.damp ?? 0.6 };
+    const ch = { root: cb[0], bones: cb, L, cum, boneBase, p: P0, q: Q0, length: cum[nb], parented: !!parent, stiff: cd.stiff ?? 1, damp: cd.damp ?? 0.55, dampT: cd.damp ?? 0.6, water: !!cd.water };
     chains.push(ch);
     if (cd.tube === false) return;
     const base = new THREE.Color(cd.tint ?? 0xffffff), tipC = new THREE.Color(cd.tipTint ?? cd.tint ?? 0xffffff), col = new THREE.Color();
@@ -475,6 +475,15 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
         z[i] += TAU * Math.round((tz[i] - z[i]) / TAU); x[i] += TAU * Math.round((tx[i] - x[i]) / TAU); y[i] += TAU * Math.round((ty[i] - y[i]) / TAU);
       }
       const wt = TAU * 2.2 * st;
+      // water: true — the springs hold each joint's DIRECTION (its angle summed from the root), not
+      // its bend. With bends, a root that swings carries the whole strand round with it like a rod,
+      // because every joint below keeps its angle to the one above. Held by direction, each joint
+      // turns late, the further down the later (the tip's spring is the slowest): the strand curves
+      // and its free end trails, as anything long and light does in water. Same targets, so where
+      // it settles — and so every loop — is unchanged; only the way there bends.
+      if (chains[k].water) {
+        for (let i = 1; i < B; i++) { tz[i] += tz[i - 1]; tx[i] += tx[i - 1]; z[i] += z[i - 1]; x[i] += x[i - 1]; vz[i] += vz[i - 1]; vx[i] += vx[i - 1]; }
+      }
       for (let n = 0; n < steps; n++) {
         s.vt += (wt * wt * (C.tilt - s.t) - 2 * zt * wt * s.vt) * h; s.t += s.vt * h;
         for (let i = 0; i < B; i++) {
@@ -483,6 +492,9 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
           vx[i] += (w2 * (tx[i] - x[i]) - d * vx[i]) * h; x[i] += vx[i] * h;
           vy[i] += (w2 * (ty[i] - y[i]) - d * vy[i]) * h; y[i] += vy[i] * h;
         }
+      }
+      if (chains[k].water) {
+        for (let i = B - 1; i > 0; i--) { z[i] -= z[i - 1]; x[i] -= x[i - 1]; vz[i] -= vz[i - 1]; vx[i] -= vx[i - 1]; }
       }
       tz.set(z); tx.set(x); ty.set(y); C.tilt = s.t;
     });
