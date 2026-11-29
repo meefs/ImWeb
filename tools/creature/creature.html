@@ -179,6 +179,7 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   const cdt = dt * +$('speed').value;                    // the creature's own clock
   const t0 = performance.now();
+  creature.setViewer(cam.position);   // the scene is the body's parent: no conversion
   creature.step(cdt, { advance: mode === 'play' ? 'next' : 'off', loops: +$('per').value, springs: $('springs').checked });
   if (floor) {
     const P = creature.P, f = P.parts.floor ?? 1; floor.material.opacity = f; floor.visible = f > 0.01;

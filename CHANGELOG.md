@@ -104,6 +104,15 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   - A bank with no map of its own no longer clears the desk when you load it.
 
 ### Fixed
+- **The Cobra moves cleanly.** Hurry no longer shakes. Going into Coil and
+  between Slither and Hurry, it now crawls instead of gliding sideways across
+  the floor. Bluff's two strikes flow from wind-up into lunge without a stall.
+  Swim → Hiss (and similar changes) no longer shake on the way. A one-frame
+  flash where joints flew off when changing into Coil is gone. In Hood, Sway,
+  Hiss, Strike and Bluff the raised hood and head now turn to face the camera
+  (up to about 75° either way), and follow it as the camera orbits. For every
+  creature, a joint whose angle passes half a turn no longer whips the long
+  way round.
 - **3D Depth with Transparent Background on** kept every earlier frame: the
   depth map was never cleared, so it filled up with old silhouettes of whatever
   had moved (measured: 12,941 px of "depth" behind a 1,783 px shape). It is

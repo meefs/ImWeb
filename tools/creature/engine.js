@@ -467,6 +467,13 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
       const zeta = chains[k].damp, zt = chains[k].dampT;          // damp: 0.55 a lively wobble, >1 heavy, slow, no bounce (in water)
       if (!s.ready) { s.z.set(C.bz); s.x.set(C.bx); s.y.set(C.by); s.t = C.tilt; s.ready = true; }
       const z = s.z, x = s.x, y = s.y, vz = s.vz, vx = s.vx, vy = s.vy, tz = C.bz, tx = C.bx, ty = C.by;
+      // Chase the short way round: an Euler angle a whole turn on is the same turn, but a pose whose
+      // angle crosses ±π (atan2) jumped the target by 2π and the spring swung the long way, a whole
+      // body whipping round for a frame (the cobra: Slither → Hiss). Moving the spring by whole turns
+      // changes nothing it shows.
+      for (let i = 0; i < B; i++) {
+        z[i] += TAU * Math.round((tz[i] - z[i]) / TAU); x[i] += TAU * Math.round((tx[i] - x[i]) / TAU); y[i] += TAU * Math.round((ty[i] - y[i]) / TAU);
+      }
       const wt = TAU * 2.2 * st;
       for (let n = 0; n < steps; n++) {
         s.vt += (wt * wt * (C.tilt - s.t) - 2 * zt * wt * s.vt) * h; s.t += s.vt * h;
@@ -482,6 +489,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
   }
 
   let hook = null;        // (P, phase): change the pose before it is applied (debug, from the console)
+  let viewer = null;      // where the camera is, in the body's parent's space (setViewer): pose() may turn to it as P.viewer
   let onSegment = null;   // (i): the movement changed (jump, or advance at the end of a movement)
 
   // A creature may do its own segment-to-segment transitions: def.transition(from, target, x, phase, P)
@@ -493,6 +501,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
   // once): a creature may cache an expensive plan keyed on their identity (the cobra plans its crawl
   // path once per handover, ~4 ms). Never copy them per frame — that would re-plan every frame.
   function applyPose(S, phase, dt, trX, springs) {
+    P.viewer = viewer;
     if (trX >= 0 && def.transition) def.transition(from, target, trX, phase, P); else def.pose(S, phase, P);
     hook?.(P, phase);
     if (springs) applySprings(dt); else SPR.forEach(s => { s.ready = false; });
@@ -591,6 +600,7 @@ float slitE(){ float b = uSlit.y * (1.0 - uBlink); return (vEye.x * vEye.x) / (u
     parts, worldAdded,   // what view.build() made: its own meshes, and what it left in the world
     patchVertex,         // the stretch-and-thinning vertex patch, for a host's own depth materials
     jump, step, setSkin, setVideo, dispose,
+    setViewer(v) { viewer = v ? { x: v.x, y: v.y, z: v.z } : null; },   // the camera's position in opts.world's space, or null
     get seg() { return seg; }, get state() { return cur; }, get loopsInSeg() { return loopsInSeg; }, get time() { return tt; },
     get skin() { return skinName; },
     get hook() { return hook; }, set hook(f) { hook = f; },

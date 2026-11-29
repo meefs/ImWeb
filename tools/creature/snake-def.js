@@ -128,8 +128,10 @@ export const DEFAULT = {
   sway: 0,        // it sways from side to side
   swH: 2,         //   sways per loop
   turn: 0,        // the raised part turns to follow
+  face: 0,        // the raised part turns to face the camera (P.viewer, when the host says where it is)
   strike: 0,      // draws back and lunges forward and down
   sk: 1,          //   strikes per loop
+  wind: 3.45,     //   where in each strike the wind-up peaks (the lunge is at 4.1): the gap is a hold
   bite: 1,        //   the mouth opens on the lunge (0 = a closed-mouth bluff)
   // ---- head ----------------------------------------------------------------------------
   hood: 0,        // hood spread (0 closed, 1 full)
@@ -203,15 +205,15 @@ export const SEGMENTS = [
   { name: 'Alert',    group: 'display',        desc: 'neck lifted, hood half open, looking about, tasting the air quickly',
     s: { rear: 0.35, hood: 0.35, scan: 0.45, scH: 2, curl: 0.25, sA: 0.3, sL: 2.6, fl0: 0.42, tf: 5, yaw: -0.7 } },
   { name: 'Hood',     group: 'display',        desc: 'rears a third of its length, hood fully spread, still and watching',
-    s: { rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, tf: 2, yaw: -1.0, breathe: 0.01 } },
+    s: { face: 1, rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, tf: 2, yaw: -1.0, breathe: 0.01 } },
   { name: 'Sway',     group: 'display',        desc: 'the raised hood sways slowly from side to side, the head held level',
-    s: { rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, sway: 0.22, swH: 2, turn: 0.15, tf: 2, yaw: -1.0 } },
+    s: { face: 1, rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, sway: 0.22, swH: 2, turn: 0.15, tf: 2, yaw: -1.0 } },
   { name: 'Hiss',     group: 'display',        desc: 'rises higher and leans back, mouth open, hood pulsing',
-    s: { rear: 1.15, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.25, idle: 1, lean: 0.2, gape: 0.32, tA: 0, yaw: -1.0 } },
+    s: { face: 1, rear: 1.15, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.25, idle: 1, lean: 0.2, gape: 0.32, tA: 0, yaw: -1.0 } },
   { name: 'Strike',   group: 'striking',       desc: 'a long wind-up, leaning back into a tight S, then an explosive lunge forward at head height, mouth open, and recovers',
-    s: { rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, strike: 1, sk: 1, bite: 1, tA: 0, yaw: -1.0 } },
+    s: { face: 1, rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, strike: 1, sk: 1, bite: 1, tA: 0, yaw: -1.0 } },
   { name: 'Bluff',    group: 'striking',       desc: 'two quick closed-mouth strikes: a warning, not a bite',
-    s: { rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, strike: 0.6, sk: 2, bite: 0, tA: 0, yaw: -1.0 } },
+    s: { face: 1, rear: 1, hood: 1, curl: 0.9, sA: 0.5, sL: 2.6, fl0: 1.2, sCurve: 0.3, idle: 1, lean: 0.1, strike: 0.6, sk: 2, wind: 3.8, bite: 0, tA: 0, yaw: -1.0 } },
   { name: 'Swim',     group: 'swimming',       desc: 'weightless: swims round a circle, big waves down the body, head held up; every point follows the head',
     s: circ(12, 4, { grav: 0, amp: 0.5, hLift: 0.14, tf: 2 }) },
   { name: 'Drift',    group: 'swimming',       desc: 'weightless and still: the body drifts in slow loose loops',
@@ -223,6 +225,7 @@ const NJ = NSEG + 1;
 const PX = new Float64Array(NJ), PY = new Float64Array(NJ), PZ = new Float64Array(NJ);   // target joints
 const AX = new Float64Array(NJ), AY = new Float64Array(NJ), AZ = new Float64Array(NJ);   // a gait's joints
 const BL = new Float64Array(NSEG);
+const TW = new Float64Array(NSEG);                          // how far each segment's back turns to face the camera
 const D = Array.from({ length: NSEG }, () => [0, 0, 0]);    // segment directions, head → tail
 const N = Array.from({ length: NSEG }, () => [0, 0, 0]);    // segment backs (dorsal)
 const J = Array.from({ length: NJ }, () => [0, 0, 0]);      // the joints as the chains will place them
@@ -281,7 +284,7 @@ export function pose(S, phase, P, lay) {
   const tSeg = j => (j + 0.5) * L;
 
   // ======== 1. Where every joint should be ========================================================
-  PX.fill(0); PY.fill(0); PZ.fill(0); BL.fill(1);
+  PX.fill(0); PY.fill(0); PZ.fill(0); BL.fill(1); TW.fill(0);
   if (lay) lay(); else {
   const wC = S.loco * S.cnc, wR = S.loco * S.rec, wU = S.loco * Math.max(0, 1 - S.cnc - S.rec), wS = 1 - S.loco;
 
@@ -302,7 +305,8 @@ export function pose(S, phase, P, lay) {
         trackPt(S, qn, shift, T1, amp(j + 1)); const d0 = Math.hypot(T1[0] - AX[j], T1[1] - AZ[j]);
         trackPt(S, qn - 1e-4, shift, T1, amp(j + 1)); const d1 = Math.hypot(T1[0] - AX[j], T1[1] - AZ[j]);
         const g = (d1 - d0) / 1e-4; if (Math.abs(g) < 1e-6) break;
-        qn += (d0 - L) / g;
+        qn += cl((d0 - L) / g, -0.5 * L, 0.5 * L);           // (bounded: half circle, half straight — a blend into Coil — the track
+                                                              // flattens, g → 0, and one step flung a joint 490 away for a frame)
       }
       trackPt(S, qn, shift, T1, amp(j + 1)); AX[j + 1] = T1[0]; AZ[j + 1] = T1[1]; q = qn;
     }
@@ -359,7 +363,7 @@ export function pose(S, phase, P, lay) {
     // Owner: more power, deeper anticipation, higher. A long, slow wind-up (leans far back, the S
     // coiling tighter, head tipping up) released straight into an explosive lunge that drives
     // forward at head height rather than down to the floor.
-    const Bp = S.strike * bump(S.sk * phase, 3.45, 0.95, 0.16);
+    const Bp = S.strike * bump(S.sk * phase, S.wind, 0.95, 0.16);
     const Bs = S.strike * bump(S.sk * phase, 4.1, 0.05, 0.55);
     const rearW = ss(0, 0.15, S.rear), R = 1.2 * S.rear;     // raised length (photo 7: ~0.8 high); fixed, so the
                                                              // body on the floor never slides along itself
@@ -370,6 +374,13 @@ export function pose(S, phase, P, lay) {
     // neck). Looking about (scan) turns the head itself, and the column with it.
     const nuCol = S.turn * Math.sin(S.swH * phase + 1.2) + S.idle * 0.1 * Math.sin(2 * phase + 1);
     const nuHead = S.scan * Math.sin(S.scH * phase);
+    // Face the camera (owner: Hood…Bluff should face it): up to ~75° either way; with the camera
+    // behind, back to its own heading, gradually (a hard limit flipped sides as the camera passed).
+    let nuFace = 0;
+    if (S.face && P.viewer && P.viewer.x * P.viewer.x + P.viewer.z * P.viewer.z > 1e-6) {
+      const d = wrap(Math.atan2(-P.viewer.z, P.viewer.x) - S.yaw);
+      nuFace = S.face * cl(d, -1.3, 1.3) * (1 - ss(2.2, PI, Math.abs(d)));
+    }
     const sS = S.sCurve * (1 - Bs) * (1 + 1.3 * Bp + 0.2 * S.idle * Math.sin(phase)), sLen = Math.max(0.2, R - 0.3);
     // Floor heading, relative: curves begin at the base of the raised part.
     const coilR = u => Math.sqrt(0.12 * 0.12 + 0.18 * u / PI);   // turns 0.18 apart: the thicker body never overlaps
@@ -413,7 +424,8 @@ export function pose(S, phase, P, lay) {
           const along = rx * fx + rz * fz, side = rx * sx + rz * sz, up = ryy;
           const side2 = side * c - up * sn, up2 = side * sn + up * c;
           rx = along * fx + side2 * sx; rz = along * fz + side2 * sz; ryy = up2; }
-        const tn = (nuCol * ss(0.08, 0.25, s) + nuHead) * (1 - ss(R - 0.4, R, s));   // turn the raised part about the vertical
+        const tn = (nuCol * ss(0.08, 0.25, s) + nuHead + nuFace) * (1 - ss(R - 0.4, R, s));   // turn the raised part about the vertical
+        TW[j] = wS * mr * nuFace * (1 - ss(R - 0.4, R, s));
         if (tn) { const c = Math.cos(tn), sn = Math.sin(tn), x0 = rx; rx = c * x0 + sn * rz; rz = -sn * x0 + c * rz; }
         Fx += (rx - Fx) * mr; Fy += (ryy - Fy) * mr; Fz += (rz - Fz) * mr;
       }
@@ -453,11 +465,25 @@ export function pose(S, phase, P, lay) {
   };
   { const n = N[MID]; n[0] = 0; n[1] = 1; n[2] = 0; proj(n, D[MID]); }
   for (let j = MID + 1; j < NSEG; j++) carry(N[j - 1], j);
-  for (let j = MID - 1; j >= 0; j--) carry(N[j + 1], j);
+  // Facing the camera turns the raised part about the vertical; up the upright column that moves
+  // nothing, so the back (and the hood on it) stayed facing as before while the head turned away
+  // from it (owner: "tilting the head instead of facing the camera"). Twist the back by that turn
+  // where the body runs upright (about its own axis: d·y is how upright, and which way it runs).
+  for (let j = MID - 1; j >= 0; j--) {
+    carry(N[j + 1], j);
+    const a = (TW[j] - TW[j + 1]) * D[j][1];
+    if (a) { const n = N[j], d = D[j], c = Math.cos(a), sn = Math.sin(a);
+      const x = d[1] * n[2] - d[2] * n[1], y = d[2] * n[0] - d[0] * n[2], z = d[0] * n[1] - d[1] * n[0];
+      n[0] = n[0] * c + x * sn; n[1] = n[1] * c + y * sn; n[2] = n[2] * c + z * sn; proj(n, d); }
+  }
 
   // ======== 4. Bone turns ======================================================================
-  // Heading of the whole body = the middle segment's (it always lies on the floor or level).
-  const fmx = -D[MID][0], fmz = -D[MID][2];
+  // Heading of the whole body = the spine's mean direction (the middle segment's breaks a tie, as
+  // in a coil). Only the springs see it: bone 0 turns back by exactly this, so the pose is the same
+  // whatever it is. It was the middle segment's alone, which swings with every wave: the springs
+  // then lag behind a frame that whips about, and the whole body shook (owner: Hurry shakes).
+  let fmx = -0.03 * NSEG * D[MID][0], fmz = -0.03 * NSEG * D[MID][2];
+  for (let j = 0; j < NSEG; j++) { fmx -= D[j][0]; fmz -= D[j][2]; }
   const psi = Math.atan2(-fmz, fmx);
   const RT = tr(RY(psi));
   const frame = (j, front) => {                             // bone frame: x back, y along (−y = where the bone runs)
@@ -550,7 +576,7 @@ const TP = makePose({ CHAINS });
 const WJT = Float64Array.from({ length: NJ }, (_, j) => SHAPE.w(j * L));   // body half-width at each joint (the route scoring asked tens of thousands of times)
 const JA = Array.from({ length: NJ }, () => [0, 0, 0]), JB = Array.from({ length: NJ }, () => [0, 0, 0]);
 const PATH = [], CUMP = [];
-const lowered = S => ({ ...S, rear: 0, lean: 0, sCurve: 0, strike: 0, sway: 0, turn: 0 });
+const lowered = S => ({ ...S, rear: 0, lean: 0, sCurve: 0, strike: 0, sway: 0, turn: 0, face: 0 });
 // Continuous keys blend; whole numbers (tongue rhythm, gait counts) come from A until `half` ≥ 1.
 const lerpS = (A, B, e, half) => { const o = {}; for (const k in DEFAULT) o[k] = INT_KEYS.includes(k) ? (half < 1 ? A : B)[k] : A[k] + (B[k] - A[k]) * e; return o; };
 const ease = x => x * x * (3 - 2 * x);
@@ -658,7 +684,12 @@ function plan(A, B, ph0) {
   // curling up into a coil (it curls where it lies), one gait in place to another (concertina
   // straightening out), and settling from weightless (nothing to grip).
   const inPlace = S => S.loco > 0.5 && S.round < 0.5;
-  if (far < 0.6 || B.coil > 0.5 || (inPlace(A) && inPlace(B)) || (A.grav < 0.5 && A.loco < 0.5))
+  // (Curling into a coil used to blend too; the body slid 2–4.5 sideways across the floor doing it
+  // (owner: "slides unnaturally"). It crawls now: the head lays the coil from the outside in.)
+  // Two gaits round the same track (Slither, Hurry) lie close but each at its own place round it at
+  // a given moment: blended, the body slid 1–2.5 across the floor between them. They crawl too.
+  const onTrack = S => S.loco > 0.5 && S.round > 0.5;
+  if ((far < 0.6 && !(onTrack(A) && onTrack(B))) || (inPlace(A) && inPlace(B)) || (A.grav < 0.5 && A.loco < 0.5))
     return { A, B, ph0, blend: true };
   // The path: the old body tail → head, a connector, the new body tail → head.
   PATH.length = 0;
@@ -670,7 +701,7 @@ function plan(A, B, ph0) {
   // own trailing body (while the head lays down the new pose) wins; then shortest.
   const p0 = JA[0], p1 = JB[NSEG], t0 = norm(sub(JA[0], JA[1])), t1 = norm(sub(JB[NSEG - 1], JB[NSEG]));
   let best = null;
-  for (const r of [0.3, 0.55, 0.9]) for (const type of DUB) {
+  for (const r of [0.3, 0.55, 0.9, 1.4]) for (const type of DUB) {
     const pts = dubins(p0, Math.atan2(t0[2], t0[0]), p1, Math.atan2(t1[2], t1[0]), r, type, 0.12);   // coarse, to score
     if (!pts) continue;
     let len = 0, cost = 0; const n = pts.length, cum = [0];
@@ -683,6 +714,15 @@ function plan(A, B, ph0) {
       const e = len - cum[i];                                                    // still occupied while the head lays…
       if (e < SPINE.length) for (let j = NSEG; j >= 0 && (NSEG - j) * L <= SPINE.length - e; j -= 2) {   // …the new tail end
         const ex = x - JB[j][0], ez = z - JB[j][2], d = Math.sqrt(ex * ex + ez * ez); cost += Math.max(0, WJT[j] + 0.07 - d); }
+    }
+    // The new body laid over the old one while the old one is still there: new joint j is laid when
+    // the head has run len + (NSEG−j)·L; old joint i is left once it has run (NSEG−i)·L. (A coil is
+    // laid where the cobra lies: a short route laid it straight through the body still lying there.)
+    for (let j = NSEG; j >= 0; j -= 2) {
+      const tLay = len + (NSEG - j) * L; if (tLay >= SPINE.length) break;
+      for (let i = 0; i <= NSEG && (NSEG - i) * L > tLay; i += 2) {
+        const ex = JB[j][0] - JA[i][0], ez = JB[j][2] - JA[i][2]; cost += Math.max(0, WJT[i] + WJT[j] - Math.sqrt(ex * ex + ez * ez));
+      }
     }
     const score = len + 60 * cost;                                           // shortest wins unless it runs badly over itself (owner: detours too long)
     if (!best || score < best.score) best = { score, pts, len, r, type };
@@ -697,12 +737,33 @@ function plan(A, B, ph0) {
     let lift = 0;
     for (let j = 6; j < NJ; j++) {
       const ex = q[0] - JA[j][0], ez = q[2] - JA[j][2], d = Math.sqrt(ex * ex + ez * ez), rr = WJT[j] + 0.06;
-      if (d < 2 * rr) lift = Math.max(lift, (JA[j][1] + 0.12 - q[1]) * ss(2 * rr, rr, d));
+      // (eased down before the new tail: it rose over the old body and dropped 8 cm in 3 at the
+      // end; the joints crossing that cliff stuck, then jumped, and the springs shook — Swim → Hiss)
+      if (d < 2 * rr) lift = Math.max(lift, (JA[j][1] + 0.12 - q[1]) * ss(2 * rr, rr, d) * ss(0, 0.4, bl - run));
+    }
+    // …and over the new body where it will lie, toward the new tail's end: a coil has its tail at the
+    // centre, so the head reaches the centre first and lays the rings outward under the body still
+    // coming in (it ran through them on the floor). Not the last stretch: it must come down to the tail.
+    for (let j = 0; j < NSEG - 2; j++) {
+      const ex = q[0] - JB[j][0], ez = q[2] - JB[j][2], d = Math.sqrt(ex * ex + ez * ez), rr = WJT[j] + 0.06;
+      if (d < 2 * rr) lift = Math.max(lift, (JB[j][1] + 0.2 - q[1]) * ss(2 * rr, rr, d) * ss(0, 0.18, bl - run));
     }
     q[1] += Math.max(0, lift) * ss(0, 0.6, run);
     seg.push(q);
   }
   for (let i = 1; i + 1 < seg.length; i++) seg[i][1] = Math.max(seg[i][1], (seg[i - 1][1] + seg[i + 1][1]) / 2);   // no kinks
+  // No cliffs: climbing over a body rose and fell up to 67° (6–9 cm in 4); the joints crossing it
+  // stuck, then jumped a segment, and the springs shook the whole cobra (Swim → Alert, Hurry → Hood).
+  // At most ~35° up or down (19° let it sink into the coil's rings), from the old head forward and
+  // from the new tail back (steeper only when the two ends' own heights need it).
+  if (seg.length) {
+    const ends = [[p0[0], p0[1], p0[2]], ...seg, [p1[0], p1[1], p1[2]]];
+    let run2 = 0; for (let i = 1; i < ends.length; i++) run2 += Math.hypot(ends[i][0] - ends[i - 1][0], ends[i][2] - ends[i - 1][2]);
+    const K = Math.max(0.7, 1.2 * Math.abs(p1[1] - p0[1]) / Math.max(run2, 1e-6));
+    const lim = (q, r) => { const d = K * Math.hypot(q[0] - r[0], q[2] - r[2]); q[1] = cl(q[1], r[1] - d, r[1] + d); };
+    for (let i = 1; i < ends.length - 1; i++) lim(ends[i], ends[i - 1]);
+    for (let i = ends.length - 2; i >= 1; i--) lim(ends[i], ends[i + 1]);
+  }
   for (const q of seg) PATH.push(q);
   for (let j = NSEG; j >= 0; j--) PATH.push(JB[j]);
   // Round the corners: the two bodies are polylines that turn up to ~35° at a joint (a concertina

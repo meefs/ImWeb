@@ -192,6 +192,9 @@ export class CreatureObject {
     const fx = target.x - camera.position.x, fz = target.z - camera.position.z, n = Math.hypot(fx, fz);
     if (n > 1e-6) this._axis.set(-fz / n, 0, fx / n);
     this.root.quaternion.setFromAxisAngle(this._axis, st.pitch);
+    // Tell the animal where the camera is in its own space: a rearing cobra turns its hood to it.
+    this.root.updateMatrixWorld(true);
+    st.c.setViewer(st.home.worldToLocal((this._viewer ??= new THREE.Vector3()).copy(camera.position)));
   }
 
   /**
