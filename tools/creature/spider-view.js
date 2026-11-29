@@ -145,8 +145,9 @@ export const VIEW = {
   camera: { pos: [3.0, 1.45, 3.3], target: [-0.75, 0.6, 0] },
   floor: { color: 0x5a4c3e },
   // The coat (engine shell fur): where and how long is per vertex (legs, palps: CHAINS `fur` in
-  // spider-def.js; body: aFur here). 5 shells: the owner's Intel MacBook draws each one again.
-  fur: { shells: 5, freq: 100, droop: 0.3, gravity: 0.12 },
+  // spider-def.js; body: aFur here). 3 shells: every shell draws the furry skin again (5 cost 9 ms more, 2560×1600 Intel; 3 look the same
+  // but for a speckle in the fur, and brought the spider to the centipede's cost for ImWeb, 2026-11-29).
+  fur: { shells: 3, freq: 100, droop: 0.3, gravity: 0.12 },
   // Matte: fur and scales do not shine (only the eyes do, in their own material). Sheen gives the
   // soft bright edge a velvety, hairy surface has against the light.
   soft: { limb: 0xffffff, body: 0x222222, bodyClear: false, roughness: 0.82, clearcoat: 0, clearcoatRoughness: 0.5,

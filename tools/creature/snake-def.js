@@ -689,7 +689,7 @@ function plan(A, B, ph0) {
   // Two gaits round the same track (Slither, Hurry) lie close but each at its own place round it at
   // a given moment: blended, the body slid 1–2.5 across the floor between them. They crawl too.
   const onTrack = S => S.loco > 0.5 && S.round > 0.5;
-  if ((far < 0.6 && !(onTrack(A) && onTrack(B))) || (inPlace(A) && inPlace(B)) || (A.grav < 0.5 && A.loco < 0.5))
+  if ((far < 0.6 && !(onTrack(A) && onTrack(B))) || (inPlace(A) && inPlace(B)) || (A.grav < 0.5 && A.loco < 0.5 && !(B.coil > 0.5)))   // (weightless into a coil crawls: blended, it passed 85% through itself)
     return { A, B, ph0, blend: true };
   // The path: the old body tail → head, a connector, the new body tail → head.
   PATH.length = 0;

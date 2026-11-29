@@ -9,6 +9,14 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
 ## [Unreleased]
 
 ### Added
+- **Two more creatures: Jellyfish and Peacock spider.** In the 3D workspace →
+  **Creature** → **Animal**, the jellyfish (15 movements, from Sleep and Drift
+  to Bloom and Fountain) and the peacock spider (19, from walking and jumping
+  to its courtship: Semaphore, Raise fan, Fan wag, Dance) join the other eight.
+  They had been held back as too heavy to draw; measured again, the jellyfish
+  costs about what the centipede does, and the spider was brought down to that
+  with lighter fur (three layers instead of five — the same look but for a
+  speckle in the hair).
 - **Controller: Growth activity.** How much of a Growth colony is growing
   right now drives any other control: right-click a control → **Growth
   activity** (badge GRW). Near 1 in a boom, near 0 in a crash, eased over a
@@ -113,9 +121,7 @@ ImWeb uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
   graphics driver builds its skin shader (its shaders are prepared in the
   background first, which cut that pause to under half, measured); after that
   the driver remembers, and going back to an animal already used in the
-  session is instant. The jellyfish and the peacock spider are not in the list
-  yet: they cost 9 and 15 ms a frame against 1–4 for the ones that are (Pods,
-  the heaviest, about 4).
+  session is instant. (The jellyfish and the peacock spider came later — see above.)
 - **ImWeb Remote: Tilt.** The phone or iPad's motion sensors are now three
   controllers. In ImWeb, right-click a control → **Tilt X** (toward / away from
   you), **Tilt Y** (left / right) or **Compass** (turning on the spot); on the
