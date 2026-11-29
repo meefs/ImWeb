@@ -2227,4 +2227,36 @@ export const MUTATIONS = [
     find: '                if (m > STRETCH_KNEE) {',
     replace: '                if (false) {',
   },
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // Seamless materials project every map slot (LEARNED 2026-09-01)
+  //
+  // The colour chunk was replaced and the emissive one was not, so a UV copy
+  // of the texture glowed over the seamless one. Each of these is the same
+  // mistake made in a different place.
+  // ═════════════════════════════════════════════════════════════════════════
+  {
+    name: 'triplanar: the scene material replaces only the colour chunk',
+    audit: 'audit-triplanar-slots.mjs',
+    file: 'src/scene3d/SceneManager.js',
+    why: 'the glow map samples plain UV again, so the seam and pole pinch come back over the seamless picture — "the seamlessness of the texture is gone"',
+    apply: (s) => s.replace(/\)\.replace\(\s*'#include <emissivemap_fragment>',[\s\S]*?TRI_EMISSIVEMAP_FRAGMENT\s*/, ''),
+    expect: (out) => !out.includes("'#include <emissivemap_fragment>'") && out.includes('TRI_MAP_FRAGMENT'),
+  },
+  {
+    name: 'triplanar: the instancer replaces only the colour chunk',
+    audit: 'audit-triplanar-slots.mjs',
+    file: 'src/scene3d/HypercubeInstancer.js',
+    why: 'every Hypercube instance glows with a UV-mapped copy — patches on UV islands over the seamless pattern',
+    find: "\n        .replace('#include <emissivemap_fragment>', TRI_EMISSIVEMAP_FRAGMENT);",
+    replace: ';',
+  },
+  {
+    name: 'triplanar: a new slot wired without its own chunk',
+    audit: 'audit-triplanar-slots.mjs',
+    file: 'src/scene3d/SceneManager.js',
+    why: 'roughness follows the texture through plain UV, so the shine carries the seam the colour no longer has — the same bug in the next slot',
+    find: '          this.material.emissiveMap = wantEmissiveMap;',
+    replace: '          this.material.emissiveMap = wantEmissiveMap;\n          this.material.roughnessMap = wantEmissiveMap;',
+  },
 ];

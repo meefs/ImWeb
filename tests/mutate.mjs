@@ -81,11 +81,24 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 
 /** Run an audit. Returns true if it PASSED. */
 function auditPasses(audit) {
+  return runAudit(audit).passed;
+}
+
+/**
+ * Run an audit and keep what it printed. A non-zero exit is not enough to
+ * score a mutation `caught` (LEARNED 2026-09-04): an audit that dereferences
+ * a value the mutation nulled dies with a TypeError BEFORE the check that was
+ * meant to fail, and a crash exits non-zero too. Four mutations once scored
+ * `caught` that way in one session. `failLine` is the proof the audit's own
+ * assertion fired.
+ */
+function runAudit(audit) {
   try {
     execFileSync('node', [abs(`tests/${audit}`)], { stdio: 'pipe' });
-    return true;
-  } catch {
-    return false;
+    return { passed: true, failLine: false, out: '' };
+  } catch (e) {
+    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
+    return { passed: false, failLine: /^\s*FAIL\b/m.test(out), out };
   }
 }
 
@@ -143,7 +156,7 @@ for (const a of audits) {
 }
 console.log('  baseline green\n');
 
-let survived = 0, notApplied = 0, caught = 0;
+let survived = 0, notApplied = 0, caught = 0, crashed = 0;
 try {
   for (const m of list) {
     const path = abs(m.file);
@@ -176,7 +189,8 @@ try {
 
     dirty.set(path, original);
     writeFileSync(path, mutated);
-    const passed = auditPasses(m.audit);
+    const run = runAudit(m.audit);
+    const passed = run.passed;
     writeFileSync(path, original);
     dirty.delete(path);
 
@@ -191,6 +205,14 @@ try {
       console.error(`  SURVIVED     ${m.name}`);
       console.error(`               ${m.why}`);
       survived++;
+    } else if (!run.failLine) {
+      // Red, but not because a check said so — it crashed, or broke syntax.
+      // That calibrates nothing, so it counts against the run like SURVIVED.
+      const why = run.out.split('\n').find((l) => /\b\w*Error\b/.test(l)) ?? run.out.trim().split('\n').pop() ?? '';
+      console.error(`  CRASHED      ${m.name}`);
+      console.error(`               the audit went red with no FAIL line: ${why.trim().slice(0, 140)}`);
+      console.error('               rewrite the check so a missing subject FAILS rather than throws');
+      crashed++;
     } else {
       console.log(`  caught       ${m.name}`);
       caught++;
@@ -208,9 +230,10 @@ for (const a of audits) {
   }
 }
 
-const bad = survived + notApplied;
+const bad = survived + notApplied + crashed;
 console.log(`\n  ${caught}/${list.length} caught, tree restored and green`);
 if (survived) console.log(`  ${survived} survived — those audits have a hole`);
+if (crashed) console.log(`  ${crashed} crashed — red for the wrong reason, so they prove nothing`);
 if (notApplied) console.log(`  ${notApplied} did not apply — those mutations need updating`);
 console.log(bad === 0 ? '\n✅ every mutation was caught\n' : `\n❌ ${bad} mutation(s) need attention\n`);
 process.exit(bad ? 1 : 0);

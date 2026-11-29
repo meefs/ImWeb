@@ -60,6 +60,17 @@ duplicating it. Never delete one.
    feature. That found the halo^2 coupling in one pass after three wrong
    diagnoses, one of which cost the owner a pointless test (LEARNED.md
    2026-07-31).
+4. **A control that only works pinned to one end of its range is a
+   measurement of a bug elsewhere, not a preference.** Do not move the
+   default — go and read the mapping behind it (a linear glyph→frequency map
+   put ten of eleven letters where a microphone has nothing; "works best at
+   5 %" meant exactly that). And the mirror image: **after fixing a root
+   cause, list every constant that was tuned while it was broken and
+   re-derive each one** — they were compensations, and the thing they
+   compensated for is gone (Rotate depth raised to 69° around a missing noise
+   gate, then "difficult to tune" once the gate existed). A number found by
+   turning a knob until it looked right is evidence about the system at that
+   moment, nothing more (LEARNED.md 2026-09-03).
 
 ## One task per prompt — hard rule
 

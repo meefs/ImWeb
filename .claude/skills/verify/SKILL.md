@@ -348,6 +348,37 @@ highlight spans were dismissed as a headless artifact, and the legacy clike mode
 turned out to be genuinely broken in real Chrome too. "It's just the automation"
 is a conclusion, not a starting assumption.
 
+**A green suite is a reading too, and the cheapest one to fake.** `npm test` is
+91 audits joined by `&&`: an audit that THROWS prints a stack trace with no
+`FAIL` in it and stops the chain, so every later check silently never runs —
+once 322 of them, the count dropping from 1752 to 1430 while
+`npm test | grep FAIL` printed nothing (LEARNED 2026-09-04). Never grep for the
+word failure. Read the exit code and the check count, and treat a count that
+dropped as a red run in itself:
+
+```bash
+npm test > "$LOG" 2>&1; rc=$?; echo "test=$rc checks=$(grep -c '^  ok ' "$LOG")"
+```
+
+And make anything that acts on it CONDITIONAL on `rc`, not merely after it —
+`;` runs the next command whatever the last returned, which is how a printed
+`test=1` was followed by a commit of a red tree:
+
+```bash
+[ $rc -eq 0 ] && git add <files> && git commit -m "…"
+```
+
+**A tour step is checked by reading it, not by resolving it.** When a change
+adds or edits a guide/tour step, open it from the splash and do what it says,
+top to bottom, as the reader would. `audit-guide-targets` proves every
+`point:` id and `show:` selector exists; it cannot see that a step introduces
+two controls "in one breath" while the second sits in a collapsed section two
+headers down, or that its prose says "0 to 100" about a 0–1 param. Four static
+formulations of that check were built and measured and none could ship
+(LEARNED 2026-09-03), so this read-through IS the check. For each step: every
+control it names is visible without hunting on the tab it leaves you on, and
+every number it quotes matches the param's min/max and display.
+
 ## Fixtures that cannot fail
 
 A dead readback and a dead *fixture* look identical from here — both give you
